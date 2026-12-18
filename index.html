@@ -66,7 +66,7 @@ header h1{font-size:clamp(20px,4vw,26px);font-weight:700}
 .gin h1 span{display:block;color:#4cc995}
 .gin .demo{display:block;margin:14px auto 0;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:30px;min-width:200px;font-weight:500}
 .gin .big{margin-top:26px;min-width:220px;min-height:54px;font-size:19px;border-radius:30px;background:#fff;color:#1c1d1f;font-weight:700}
-#login{margin-top:22px;background:rgba(255,255,255,.96);color:#1c1d1f;border-radius:18px;padding:20px;text-align:start}
+#login{margin-top:22px;display:grid;gap:12px;background:rgba(255,255,255,.96);color:#1c1d1f;border-radius:18px;padding:20px;text-align:start}
 #login label{color:#5d6166}
 #login input{background:#fff;color:#1c1d1f;border-color:#cfc9bf;direction:ltr;text-align:left}
 #gErr{color:#c23a1d;font-size:14px;min-height:1.2em;margin:4px 0 0}
@@ -79,6 +79,7 @@ header h1{font-size:clamp(20px,4vw,26px);font-weight:700}
     <button class="demo" id="gAdmin" type="button" style="border-style:dashed">כניסת ועד הבית</button>
     <form id="login" class="hide">
       <div><label for="gMail">המייל או מספר הטלפון שלך</label><input id="gMail" type="text" autocomplete="username" required placeholder="0501234567 / name@gmail.com" style="direction:ltr;text-align:left"></div>
+      <div><label for="gPin">הקוד האישי (6 ספרות, מקבלים מהוועד)</label><input id="gPin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="••••••" style="direction:ltr;text-align:center;letter-spacing:.4em;font-size:20px"></div>
       <button type="submit" id="gGo">כניסה</button>
       <p id="gErr" role="alert"></p>
     </form>
@@ -427,7 +428,7 @@ th{font-weight:500;color:var(--mut);font-size:14px}
   <div class="apanel hide" data-p="tenants">
     <div class="card">
       <h2 style="font-size:24px;margin-bottom:6px">הוספת דייר</h2>
-      <p class="note" style="margin:0 0 12px">הדייר נכנס לאפליקציה עם המייל או הטלפון שתזינו כאן. מספיק אחד מהם.</p>
+      <p class="note" style="margin:0 0 12px">הדייר נכנס עם המייל או הטלפון שתזינו כאן (מספיק אחד מהם) יחד עם הקוד האישי שלו. מוסרים לו את הקוד בעל פה או בהודעה פרטית.</p>
       <form id="tForm">
         <div class="grid2">
           <div><label for="tName">שם</label><input id="tName" required></div>
@@ -436,6 +437,9 @@ th{font-weight:500;color:var(--mut);font-size:14px}
         <div class="grid2">
           <div><label for="tMail">מייל אישי</label><input id="tMail" type="email" style="direction:ltr;text-align:left"></div>
           <div><label for="tPhone">טלפון</label><input id="tPhone" type="tel" inputmode="tel" placeholder="050-0000000" style="direction:ltr;text-align:left"></div>
+        </div>
+        <div><label for="tPin">קוד אישי לדייר (6 ספרות)</label>
+          <div style="display:flex;gap:8px"><input id="tPin" inputmode="numeric" maxlength="6" placeholder="123456" style="direction:ltr;text-align:center;letter-spacing:.3em"><button type="button" class="ghost" id="tPinGen" style="flex:none">קוד אקראי</button></div>
         </div>
         <button type="submit">הוספה</button>
         <p class="note" id="tMsg"></p>
@@ -519,33 +523,47 @@ const isPhone=v=>/^0\d{8,9}$/.test(normPhone(v));
 async function getAll(c){const q=db.collection(c);if(typeof q.get==='function'){const sn=await q.get();return sn.docs.map(d=>({id:d.id,...d.data()}))}
   return new Promise((res,rej)=>{let u=null;u=q.onSnapshot(sn=>{if(sn.metadata&&sn.metadata.fromCache)return;res(sn.docs.map(d=>({id:d.id,...d.data()})));setTimeout(()=>u&&u(),0)},rej)})}
 async function hashId(kind,v){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(kind+':'+v));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-async function tryLogin(val,quiet){
-  val=String(val||'').trim();const byMail=val.includes('@');const mail=norm(val),ph=normPhone(val);
-  if(byMail?!isMail(mail):!isPhone(val)){if(!quiet)gErr(byMail?'כתובת המייל לא תקינה':'כתבו מייל או מספר טלפון תקין');return}
-  if(!db){if(!quiet)gErr('אין חיבור לשרת. נסו שוב בעוד רגע');return}
-  $('gGo').disabled=true;if(!quiet)gErr('בודק...');
-  try{const h=await hashId(byMail?'e':'p',byMail?mail:ph);const sn=await db.doc('logins/'+h).get();
-    if(!sn.exists){if(!quiet)gErr((byMail?'המייל':'מספר הטלפון')+' הזה לא רשום כדייר בבניין. פנו לוועד הבית כדי שיוסיפו אתכם.');return}
-    const t=sn.data();gErr('');saveLogin(val);enter({name:t.name||'',apt:t.apt||'',phone:t.phone||'',email:byMail?mail:''})}
-  catch(err){if(!quiet)gErr('הכניסה נכשלה: '+(err.message||err))}
+const loginKey=(kind,v,pin)=>hashId(kind,v+'#'+pin);
+async function tryLogin(val,pin){
+  val=String(val||'').trim();pin=String(pin||'').trim();const byMail=val.includes('@');const mail=norm(val),ph=normPhone(val);
+  if(byMail?!isMail(mail):!isPhone(val)){gErr(byMail?'כתובת המייל לא תקינה':'כתבו מייל או מספר טלפון תקין');return}
+  if(!/^\d{6}$/.test(pin)){gErr('הקוד האישי הוא 6 ספרות');return}
+  if(!db||!uid){gErr('אין חיבור לשרת. נסו שוב בעוד רגע');return}
+  $('gGo').disabled=true;gErr('בודק...');
+  try{const h=await loginKey(byMail?'e':'p',byMail?mail:ph,pin);const sn=await db.doc('logins/'+h).get();
+    if(!sn.exists){gErr('הפרטים או הקוד לא נכונים. אם שכחתם את הקוד, פנו לוועד הבית.');$('gPin').value='';return}
+    await db.doc('members/'+uid).set({h,ts:Date.now()});
+    const t=sn.data();gErr('');$('gPin').value='';subscribe(0);enter({name:t.name||'',apt:t.apt||'',phone:t.phone||'',email:byMail?mail:''})}
+  catch(err){gErr('הכניסה נכשלה: '+(err.message||err))}
   finally{$('gGo').disabled=false}}
-function saveLogin(v){try{localStorage.setItem('shomer-mail',v)}catch(e){}}
-$('login').addEventListener('submit',e=>{e.preventDefault();tryLogin($('gMail').value)});
-$('logout').addEventListener('click',()=>{if(demo)return endDemo();if(isOwner&&window.__fbSignOut){window.__fbSignOut();isOwner=false}try{localStorage.removeItem('shomer-mail')}catch(e){}me=null;$('gate').classList.remove('hide');$('login').classList.add('hide');$('gOpen').classList.remove('hide');$('gMail').value='';gErr('');location.hash='home';show('home')});
+async function resumeMember(){try{const m=await db.doc('members/'+uid).get();if(!m.exists)return false;const sn=await db.doc('logins/'+m.data().h).get();if(!sn.exists)return false;
+  const t=sn.data();subscribe(0);enter({name:t.name||'',apt:t.apt||'',phone:t.phone||''});return true}catch(e){return false}}
+$('login').addEventListener('submit',e=>{e.preventDefault();tryLogin($('gMail').value,$('gPin').value)});
+$('logout').addEventListener('click',()=>{if(demo)return endDemo();if(isOwner&&window.__fbSignOut){window.__fbSignOut();isOwner=false}else if(db&&uid){db.doc('members/'+uid).delete().catch(()=>{});unsubs.forEach(x=>{try{x()}catch(e){}});unsubs=[]}try{localStorage.removeItem('shomer-mail')}catch(e){}me=null;$('gate').classList.remove('hide');$('login').classList.add('hide');$('gOpen').classList.remove('hide');$('gMail').value='';gErr('');location.hash='home';show('home')});
 
 /* tenants (owner) */
+function rndPin(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(a[0]%1000000).padStart(6,'0')}
+$('tPinGen').addEventListener('click',()=>{$('tPin').value=rndPin()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-pin-t]');if(!b||!db||!isOwner)return;
+  const t=S.ten.find(x=>x.id===b.dataset.pinT);if(!t)return;
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='ליצור קוד חדש?';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='קוד חדש'}},3000);return}
+  try{const pin=rndPin();for(const k of t.keys||[])await db.doc('logins/'+k).delete();const keys=[];
+    if(t.email)keys.push(await loginKey('e',norm(t.email),pin));if(t.phone)keys.push(await loginKey('p',normPhone(t.phone),pin));
+    for(const k of keys)await db.doc('logins/'+k).set({tid:t.id,name:t.name||'',apt:t.apt||'',phone:t.phone||''});
+    await db.doc('tenants/'+t.id).update({pin,keys});msg('');}catch(err){msg('יצירת הקוד נכשלה: '+(err.message||err))}});
 function renderTenants(){
-  $('tList').innerHTML=S.ten.length?S.ten.map(t=>'<div class="duty"><div><b>'+esc(t.name||'')+'</b>'+(t.apt?'<span class="tag">דירה '+esc(t.apt)+'</span>':'')+(t.admin?'<span class="tag">מנהל</span>':'')+'<div class="note" style="direction:ltr;text-align:right">'+[t.email,t.phone].filter(Boolean).map(esc).join(' · ')+'</div></div>'+(t.admin?'':'<button class="ghost x" data-del-t="'+esc(t.id)+'" type="button">הסרה</button>')+'</div>').join(''):'<p class="empty">אין עדיין דיירים ברשימה.</p>'}
+  $('tList').innerHTML=S.ten.length?S.ten.map(t=>'<div class="duty"><div><b>'+esc(t.name||'')+'</b>'+(t.apt?'<span class="tag">דירה '+esc(t.apt)+'</span>':'')+(t.admin?'<span class="tag">מנהל</span>':'')+'<div class="note" style="direction:ltr;text-align:right">'+[t.email,t.phone].filter(Boolean).map(esc).join(' · ')+'</div>'+(t.pin?'<div class="note">קוד אישי: <b style="letter-spacing:.2em;color:#fff">'+esc(t.pin)+'</b></div>':'<div class="note" style="color:#ffb4a2">אין קוד אישי, הדייר לא יכול להיכנס</div>')+'</div>'+(t.admin?'':'<div class="own" style="margin:0;flex:none"><button class="ghost x" data-pin-t="'+esc(t.id)+'" type="button">קוד חדש</button><button class="ghost x" data-del-t="'+esc(t.id)+'" type="button">הסרה</button></div>')+'</div>').join(''):'<p class="empty">אין עדיין דיירים ברשימה.</p>'}
 $('tForm').addEventListener('submit',async e=>{e.preventDefault();if(!db||!isOwner)return;const mail=norm($('tMail').value),phone=$('tPhone').value.trim(),ph=normPhone(phone);
   if(!mail&&!phone){$('tMsg').textContent='צריך למלא מייל או טלפון (או את שניהם)';return}
   if(mail&&!isMail(mail)){$('tMsg').textContent='כתובת המייל לא תקינה';return}
   if(phone&&!isPhone(phone)){$('tMsg').textContent='מספר הטלפון לא תקין';return}
   if(S.ten.some(t=>(mail&&t.email&&norm(t.email)===mail)||(ph&&t.phone&&normPhone(t.phone)===ph))){$('tMsg').textContent='דייר עם המייל או הטלפון האלה כבר ברשימה';return}
+  const pin=$('tPin').value.trim();if(!/^\d{6}$/.test(pin)){$('tMsg').textContent='צריך קוד אישי של 6 ספרות (אפשר ללחוץ "קוד אקראי")';return}
   try{const name=$('tName').value.trim(),apt=$('tApt').value.trim();const keys=[];
-    if(mail)keys.push(await hashId('e',mail));if(ph)keys.push(await hashId('p',ph));
-    const r=await db.collection('tenants').add({email:mail,name,apt,phone,keys,ts:Date.now()});
+    if(mail)keys.push(await loginKey('e',mail,pin));if(ph)keys.push(await loginKey('p',ph,pin));
+    const r=await db.collection('tenants').add({email:mail,name,apt,phone,pin,keys,ts:Date.now()});
     for(const k of keys)await db.doc('logins/'+k).set({tid:r.id,name,apt,phone});
-    $('tName').value='';$('tPhone').value='';$('tApt').value='';$('tMail').value='';$('tMsg').textContent='נוסף ✓ הדייר יכול להיכנס עם '+[mail?'המייל':'',phone?'הטלפון':''].filter(Boolean).join(' או ')}
+    $('tName').value='';$('tPhone').value='';$('tApt').value='';$('tMail').value='';$('tPin').value='';$('tMsg').textContent='נוסף ✓ הקוד של '+name+': '+pin+'. מסרו לו אותו יחד עם '+[mail?'המייל':'',phone?'הטלפון':''].filter(Boolean).join(' או ')}
   catch(err){$('tMsg').textContent='השמירה נכשלה: '+(err.message||err)}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-del-t]');if(!db||!b||!isOwner)return;
   if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='בטוח?';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='הסרה'}},3000);return}
@@ -726,7 +744,7 @@ function demoSeed(){
     faults:[{cat:'מעלית',urg:'דחופה',where:'מעלית ימנית',desc:'המעלית נתקעת בין קומה 8 ל־9 ונפתחת רק בניסיון שני.',apt:'22',name:'דני',date:d(0),status:'open',sent:true,by:'v3',ts:t-1},
       {cat:'חשמל ותאורה',urg:'רגילה',where:'חניון -1',desc:'שלוש מנורות לא דולקות ליד המחסנים.',apt:'7',name:'רונית',date:d(-3),status:'work',sent:true,by:'v4',ts:t-2},
       {cat:'אינסטלציה ונזילות',urg:'רגילה',where:'לובי',desc:'נזילה קטנה מהתקרה ליד תיבות הדואר.',apt:'3',name:'אבי',date:d(-9),status:'done',sent:false,by:'v5',ts:t-3}],
-    tenants:[{id:'t1',email:'michal@example.com',name:'מיכל לוי',apt:'14',phone:'050-1234567',uid:'v1',ts:1},{id:'t2',email:'yossi@example.com',name:'יוסי כהן',apt:'31',phone:'052-7654321',uid:'v2',ts:2},{id:'t3',email:'dani@example.com',name:'דני אברהם',apt:'22',phone:'054-1112233',uid:'',ts:3}],
+    tenants:[{id:'t1',email:'michal@example.com',name:'מיכל לוי',apt:'14',phone:'050-1234567',pin:'482913',uid:'v1',ts:1},{id:'t2',email:'yossi@example.com',name:'יוסי כהן',apt:'31',phone:'052-7654321',pin:'715280',uid:'v2',ts:2},{id:'t3',email:'dani@example.com',name:'דני אברהם',apt:'22',phone:'054-1112233',pin:'309617',uid:'',ts:3}],
     app:[{id:'settings',coMail:'service@example.com'}]}}
 function startDemo(){demo=true;db=FakeDB(demoSeed());isOwner=true;uid='demo-me';subscribe(0);msg('');
   $('demoBar').classList.remove('hide');document.body.classList.add('demo');enter({email:'demo@example.com',name:'אורח בהדגמה',admin:true,demo:true})}
@@ -788,11 +806,9 @@ show(location.hash.slice(1));renderAll();
     realOwner=!!adm;realUid=u.uid;
     if(demo)return;
     db=realDb;isOwner=realOwner;uid=realUid;
-    timer=setTimeout(()=>msg('הטעינה מתעכבת... בדקו את החיבור לאינטרנט'),10000);
-    subscribe(timer);
-    if(adm){enter({name:'ועד הבית',email:u.email,admin:true});return}
-    let saved='';try{saved=localStorage.getItem('shomer-mail')||''}catch(e){}
-    if(saved)tryLogin(saved,true);
+    if(adm){timer=setTimeout(()=>msg('הטעינה מתעכבת... בדקו את החיבור לאינטרנט'),10000);subscribe(timer);enter({name:'ועד הבית',email:u.email,admin:true});return}
+    unsubs.forEach(x=>{try{x()}catch(e){}});unsubs=[];
+    await resumeMember();
   });
   $('gAdmin').addEventListener('click',async()=>{try{gErr('');await fb.google()}catch(e){$('gOpen').click();gErr('כניסת הוועד נכשלה: '+(e.message||e))}});
   window.__fbSignOut=fb.signOut;

@@ -9,28 +9,43 @@ service cloud.firestore {
         && request.auth.token.email in ['PASTE_YOUR_GMAIL@gmail.com'];
     }
     function signedIn() { return request.auth != null; }
+    // דייר מחובר = נכנס עם טלפון/מייל + קוד אישי נכון, והוועד לא מחק אותו
+    function memberPath() { return /databases/$(database)/documents/members/$(request.auth.uid); }
+    function isMember() {
+      return signedIn() && exists(memberPath())
+        && exists(/databases/$(database)/documents/logins/$(get(memberPath()).data.h));
+    }
+    function tenant() { return isAdmin() || isMember(); }
     function mine() { return signedIn() && resource.data.by == request.auth.uid; }
     function onlyChanges(keys) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
 
     // הגדרות (מייל חברת האחזקה, תקנון המועדון)
-    match /app/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /app/{id} { allow read: if tenant(); allow write: if isAdmin(); }
 
     // רשימת הדיירים המלאה - רק הוועד
     match /tenants/{id} { allow read, write: if isAdmin(); }
 
-    // כרטיסי כניסה: דייר יכול לבדוק רק את הכרטיס שלו (לפי מייל/טלפון מוצפן), לא לראות רשימה
+    // כרטיסי כניסה: מזהה מוצפן של טלפון/מייל + קוד אישי. אפשר רק לבדוק כרטיס אחד, לא לראות רשימה
     match /logins/{id} { allow get: if signedIn(); allow list, write: if isAdmin(); }
 
+    // חיבור של מכשיר לדייר, נוצר רק עם כרטיס כניסה קיים (כלומר קוד נכון)
+    match /members/{uid} {
+      allow create, update: if signedIn() && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['h', 'ts'])
+        && exists(/databases/$(database)/documents/logins/$(request.resource.data.h));
+      allow read, delete: if (signedIn() && uid == request.auth.uid) || isAdmin();
+    }
+
     // הודעות וסקרים - כולם קוראים, רק הוועד כותב
-    match /notices/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
-    match /polls/{id}   { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /notices/{id} { allow read: if tenant(); allow write: if isAdmin(); }
+    match /polls/{id}   { allow read: if tenant(); allow write: if isAdmin(); }
 
     // הצבעות - כל דייר כותב רק את ההצבעה שלו
     match /votes/{id} {
-      allow read: if signedIn();
-      allow create, update: if signedIn()
+      allow read: if tenant();
+      allow create, update: if isMember()
         && request.resource.data.uid == request.auth.uid
         && id == request.resource.data.pid + '_' + request.auth.uid;
       allow delete: if isAdmin();
@@ -38,24 +53,24 @@ service cloud.firestore {
 
     // הזמנות מועדון - דייר רואה רק את שלו, הוועד רואה הכול ומאשר
     match /club/{id} {
-      allow read: if isAdmin() || mine();
-      allow create: if signedIn() && request.resource.data.by == request.auth.uid && request.resource.data.status == 'wait';
-      allow update: if isAdmin() || (mine() && onlyChanges(['seen']));
+      allow read: if isAdmin() || (isMember() && mine());
+      allow create: if isMember() && request.resource.data.by == request.auth.uid && request.resource.data.status == 'wait';
+      allow update: if isAdmin() || (isMember() && mine() && onlyChanges(['seen']));
       allow delete: if isAdmin();
     }
 
     // תור הודעות וואטסאפ - כל משתמש מחובר יכול להוסיף הודעה לתור, רק הוועד רואה ומנהל
     match /outbox/{id} {
-      allow create: if signedIn() && request.resource.data.status == 'pending' && request.resource.data.by == request.auth.uid;
+      allow create: if tenant() && request.resource.data.status == 'pending' && request.resource.data.by == request.auth.uid;
       allow read, update, delete: if isAdmin();
     }
 
     // תקלות - דייר רואה ומוחק רק את שלו, הוועד מנהל הכול
     match /faults/{id} {
-      allow read: if isAdmin() || mine();
-      allow create: if signedIn() && request.resource.data.by == request.auth.uid;
-      allow update: if isAdmin() || (mine() && onlyChanges(['sent', 'sentAt']));
-      allow delete: if isAdmin() || mine();
+      allow read: if isAdmin() || (isMember() && mine());
+      allow create: if isMember() && request.resource.data.by == request.auth.uid;
+      allow update: if isAdmin() || (isMember() && mine() && onlyChanges(['sent', 'sentAt']));
+      allow delete: if isAdmin() || (isMember() && mine());
     }
   }
 }
