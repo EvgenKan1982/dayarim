@@ -346,6 +346,9 @@ th{font-weight:500;color:var(--mut);font-size:14px}
 .chips .b{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-inline-start:6px;border-radius:10px;background:#d64527;color:#fff;font-size:12px;font-weight:700}
 .chips button[aria-selected=true] .b{background:#12382a;color:#4cc995}
 .apanel{display:grid;gap:16px}
+.chk2{display:flex!important;gap:10px;align-items:center;color:#fff!important;font-size:15px;margin:0!important}
+.chk2 input{width:22px;min-height:22px;flex:none;accent-color:#4cc995}
+.wa-go{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:10px;background:#4cc995;color:#12382a;font-weight:700;font-size:14px;text-decoration:none}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .kpi{background:rgba(255,255,255,.08);border-radius:12px;padding:10px;text-align:center}
 .kpi b{display:block;font-size:26px;line-height:1.1}
@@ -410,6 +413,7 @@ th{font-weight:500;color:var(--mut);font-size:14px}
       <h2 style="font-size:24px;margin-bottom:6px">הודעה לדיירים</h2>
       <p class="note" style="margin:0">ההודעה האחרונה מופיעה במסך הבית של כל הדיירים עד שמוחקים אותה.</p>
       <form id="nForm"><input id="nText" maxlength="300" placeholder="כתבו הודעה לדיירים" aria-label="הודעה חדשה"><button type="submit" id="nGo">פרסום</button></form>
+      <label class="chk2" style="margin-top:8px!important"><input type="checkbox" id="nWa"> לשלוח את ההודעה גם בוואטסאפ לכל הדיירים</label>
       <input id="nLink" type="url" inputmode="url" dir="auto" placeholder="קישור לקובץ (לא חובה), למשל מ-Google Drive" aria-label="קישור לקובץ" style="margin-top:8px">
       <p class="nfile" id="nFileName"></p>
       <div id="aNotes" style="margin-top:12px"></div>
@@ -444,9 +448,17 @@ th{font-weight:500;color:var(--mut);font-size:14px}
       <h2 style="font-size:24px;margin-bottom:12px">הגדרות</h2>
       <form id="coForm" style="margin-bottom:22px">
         <div><label for="sCoMail">מייל חברת האחזקה (לשם נשלחות התקלות)</label><input id="sCoMail" type="email" style="direction:ltr;text-align:left"></div>
-        <button type="submit" class="ghost">שמירת המייל</button>
+        <div><label for="sCoWa">וואטסאפ חברת האחזקה</label><input id="sCoWa" type="tel" inputmode="tel" placeholder="050-0000000" style="direction:ltr;text-align:left"></div>
+        <label class="chk2"><input type="checkbox" id="sWaAuto"> שליחה אוטומטית בוואטסאפ</label>
+        <p class="note" style="margin:0">כשהאפשרות מסומנת, תקלות חדשות, אישורי מועדון והודעות ועד נכנסים לתור השליחה למטה. השליחה עצמה תהיה אוטומטית אחרי שיחובר שירות וואטסאפ. עד אז אפשר לשלוח כל הודעה מהתור בלחיצה.</p>
+        <button type="submit" class="ghost">שמירה</button>
         <p class="note" id="coMsg" style="margin:0"></p>
       </form>
+      <div style="margin-bottom:22px">
+        <h3 style="font-size:18px;margin-bottom:8px">תור הודעות וואטסאפ</h3>
+        <div class="sub" id="obFilter"><button type="button" data-f="pending" aria-selected="true">ממתינות</button><button type="button" data-f="sent">נשלחו</button><button type="button" data-f="all">הכול</button></div>
+        <div id="aOutbox"></div>
+      </div>
       <form id="rForm" style="margin-bottom:18px">
         <div><label for="sRules">תקנון מועדון הדיירים</label><textarea id="sRules" rows="6"></textarea></div>
         <button type="submit" class="ghost">שמירת התקנון</button>
@@ -487,7 +499,7 @@ function renderAll(){renderHome();}
 
 /* forms */
 $('coForm').addEventListener('submit',async e=>{e.preventDefault();if(!db||!isOwner)return;
-  try{await db.doc('app/settings').set({...S.set,coMail:norm($('sCoMail').value)});$('coMsg').textContent='נשמר ✓'}catch(err){$('coMsg').textContent='השמירה נכשלה: '+(err.message||err)}});
+  try{await db.doc('app/settings').set({...S.set,coMail:norm($('sCoMail').value),coWa:$('sCoWa').value.trim(),waAuto:$('sWaAuto').checked});$('coMsg').textContent='נשמר ✓'}catch(err){$('coMsg').textContent='השמירה נכשלה: '+(err.message||err)}});
 
 
 
@@ -552,11 +564,13 @@ $('cForm').addEventListener('submit',async e=>{e.preventDefault();if(!db)return 
   const taken=S.club.find(c=>c.date===d&&c.status!=='no');
   if(taken&&$('cSave').dataset.sure!=='1'){$('cMsg').textContent='שימו לב: התאריך הזה כבר מבוקש. לחצו שוב כדי לשלוח בכל זאת.';$('cSave').dataset.sure='1';return}
   $('cSave').dataset.sure='';$('cSave').disabled=true;
-  try{await db.collection('club').add({date:d,apt:$('cApt').value.trim(),first:$('cFirst').value.trim(),last:$('cLast').value.trim(),reason:$('cReason').value.trim(),sig,signedAt:Date.now(),status:'wait',by:uid||'',ts:Date.now()});
+  try{await db.collection('club').add({date:d,apt:$('cApt').value.trim(),first:$('cFirst').value.trim(),last:$('cLast').value.trim(),reason:$('cReason').value.trim(),phone:me?.phone||'',sig,signedAt:Date.now(),status:'wait',by:uid||'',ts:Date.now()});
     $('cReason').value='';$('cDate').value='';$('cWhen').textContent='';resetSig();$('cMsg').textContent='ההזמנה נשלחה ✓ היא ממתינה לאישור הוועד, עד שבוע לפני מועד האירוע.'}
   catch(err){$('cMsg').textContent='השליחה נכשלה: '+(err.message||err)}finally{$('cSave').disabled=false}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-club]');if(!b||!db||!isOwner)return;
-  try{if(b.dataset.s==='del')await db.doc('club/'+b.dataset.club).delete();else await db.doc('club/'+b.dataset.club).update({status:b.dataset.s,seen:false})}catch(err){msg('העדכון נכשל: '+(err.message||err))}});
+  try{if(b.dataset.s==='del')await db.doc('club/'+b.dataset.club).delete();else{await db.doc('club/'+b.dataset.club).update({status:b.dataset.s,seen:false});const c=S.club.find(x=>x.id===b.dataset.club);
+    if(c){const ok=b.dataset.s==='ok';let ph=c.phone;if(!ph){const t=S.ten.find(t=>t.apt&&t.apt===c.apt&&t.phone);ph=t&&t.phone}
+      queueWA(ph,(ok?'שלום '+c.first+', הזמנת המועדון שלך לתאריך '+heDate(c.date)+' אושרה על ידי ועד הבית. אירוע מוצלח!':'שלום '+c.first+', הזמנת המועדון לתאריך '+heDate(c.date)+' לא אושרה. לפרטים פנו לוועד הבית.')+'\n– ועד הבית מנחם בגין 28','club',c.first+' '+c.last+' · דירה '+c.apt)}}}catch(err){msg('העדכון נכשל: '+(err.message||err))}});
 
 /* faults */
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-fdel]');if(!b||!db)return;
@@ -570,7 +584,7 @@ let lastFault='',lastFaultId='';
 $('fForm').addEventListener('submit',async e=>{e.preventDefault();if(!db)return msg('אין חיבור לשמירה');
   const f={cat:$('fCat').value,urg:$('fUrg').value,where:$('fWhere').value.trim(),desc:$('fDesc').value.trim(),apt:$('fApt').value.trim(),name:$('fName').value.trim(),phone:me?.phone||'',date:ymd(new Date()),status:'open',by:uid||'',ts:Date.now()};
   $('fSave').disabled=true;$('fMsg').textContent='שומר...';
-  try{const ref=await db.collection('faults').add(f);lastFaultId=ref&&ref.id||'';$('fMark').disabled=false;$('fMark').textContent='✓ סימון: התקלה נשלחה לחברת האחזקה';$('fMsg').textContent='';$('fWhere').value='';$('fDesc').value='';
+  try{const ref=await db.collection('faults').add(f);queueWA(S.set.coWa,faultText(f),'fault',f.cat+' · '+f.where);lastFaultId=ref&&ref.id||'';$('fMark').disabled=false;$('fMark').textContent='✓ סימון: התקלה נשלחה לחברת האחזקה';$('fMsg').textContent='';$('fWhere').value='';$('fDesc').value='';
     lastFault=faultText(f);const ml=S.set.coMail||'';
     $('fMl').classList.toggle('hide',!ml);
     if(ml)$('fMl').href='mailto:'+ml+'?subject='+encodeURIComponent('תקלה: '+f.cat+' – '+f.where)+'&body='+encodeURIComponent(lastFault);
@@ -612,7 +626,8 @@ function renderNotes(){
 $('nForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('nText').value.trim();const link=$('nLink').value.trim();if((!t&&!link)||!db||!isOwner)return;
   if(link&&!/^https:\/\//i.test(link)){$('nFileName').textContent='הקישור צריך להתחיל ב-https://';return}
   $('nGo').disabled=true;
-  try{await db.collection('notices').add({text:t||'קובץ מצורף',link,date:ymd(new Date()),ts:Date.now()});$('nText').value='';$('nLink').value='';$('nFileName').textContent=''}
+  try{await db.collection('notices').add({text:t||'קובץ מצורף',link,date:ymd(new Date()),ts:Date.now()});
+    if($('nWa').checked){if(!S.set.waAuto)msg('ההודעה פורסמה. כדי לשלוח בוואטסאפ צריך להפעיל את השליחה בהגדרות');else{const body='הודעה מוועד הבית מנחם בגין 28:\n'+(t||'')+(link?'\n'+link:'');for(const tn of S.ten)if(tn.phone)await queueWA(tn.phone,body,'notice',tn.name||'');}$('nWa').checked=false}$('nText').value='';$('nLink').value='';$('nFileName').textContent=''}
   catch(err){msg('הפרסום נכשל: '+(err.message||err))}finally{$('nGo').disabled=false}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-note]');if(!b||!db||!isOwner)return;
   if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='בטוח?';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='מחיקה'}},3000);return}
@@ -737,7 +752,20 @@ function renderAdmin(){if(!isOwner)return;const t=ymd(new Date());
   $('kpCats').innerHTML=Object.keys(cats).length?'<p class="note" style="margin:0">לפי סוג:</p>'+Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,n])=>'<div class="cbar"><span>'+esc(k)+'</span><i style="width:'+Math.round(n*100/mx)+'%"></i><b>'+n+'</b></div>').join(''):'';
   const ff=$('afFilter').value;const FL=F.filter(x=>!ff||(ff==='unsent'?!x.sent:x.status===ff));
   $('aFaults').innerHTML=FL.length?FL.map(x=>faultRow(x,true)).join(''):'<p class="empty">אין תקלות.</p>';
-  renderTenants()}
+  renderTenants();renderOutbox()}
+
+/* whatsapp outbox */
+S.outbox=[];let obF='pending';
+function waNum(n){let d=String(n||'').replace(/\D/g,'');if(d.startsWith('0'))d='972'+d.slice(1);return d.length>=11?d:''}
+async function queueWA(to,text,kind,label){if(!db||!S.set.waAuto)return;const n=waNum(to);if(!n)return;
+  try{await db.collection('outbox').add({to:n,text,kind,label:label||'',status:'pending',by:uid||'',ts:Date.now()})}catch(e){}}
+const OBK={fault:'תקלה לחברת האחזקה',club:'עדכון הזמנת מועדון',notice:'הודעת ועד'};
+function renderOutbox(){if(!isOwner)return;const L=S.outbox.filter(o=>obF==='all'||o.status===obF);
+  $('aOutbox').innerHTML=L.length?L.map(o=>'<div class="duty"><div><b>'+esc(OBK[o.kind]||'הודעה')+'</b> <span class="tag'+(o.status==='sent'?' sent':' unsent')+'">'+(o.status==='sent'?'✓ נשלחה':'ממתינה')+'</span><div class="note" style="direction:ltr;text-align:right">+'+esc(o.to)+(o.label?' · '+esc(o.label):'')+'</div><div class="note" style="white-space:pre-wrap">'+esc(o.text).slice(0,220)+'</div>'+
+    '<div class="own"><a class="wa-go" target="_blank" rel="noopener" href="https://wa.me/'+encodeURIComponent(o.to)+'?text='+encodeURIComponent(o.text)+'">שליחה בוואטסאפ</a>'+(o.status!=='sent'?'<button type="button" class="ghost" data-ob="'+esc(o.id)+'" data-s="sent">סימון כנשלחה</button>':'')+'<button type="button" class="ghost" data-ob="'+esc(o.id)+'" data-s="del">מחיקה</button></div></div></div>').join(''):'<p class="empty">'+(S.set.waAuto?'אין הודעות בתור.':'השליחה בוואטסאפ כבויה. סמנו "שליחה אוטומטית בוואטסאפ" כדי להתחיל.')+'</p>'}
+document.querySelectorAll('#obFilter button').forEach(b=>b.addEventListener('click',()=>{obF=b.dataset.f;document.querySelectorAll('#obFilter button').forEach(x=>x.setAttribute('aria-selected',x===b));renderOutbox()}));
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-ob]');if(!b||!db||!isOwner)return;
+  try{if(b.dataset.s==='del')await db.doc('outbox/'+b.dataset.ob).delete();else await db.doc('outbox/'+b.dataset.ob).update({status:'sent',sentAt:Date.now()})}catch(err){msg('העדכון נכשל: '+(err.message||err))}});
 
 /* boot */
 show(location.hash.slice(1));renderAll();
@@ -766,13 +794,14 @@ show(location.hash.slice(1));renderAll();
 
 function subscribe(timer){
   unsubs.forEach(u=>{try{typeof u==='function'&&u()}catch(e){}});unsubs=[];const U=x=>unsubs.push(x);
+  if(isOwner)U(db.collection('outbox').orderBy('ts','desc').onSnapshot(s=>{S.outbox=s.docs.map(d=>({id:d.id,...d.data()}));renderOutbox()},()=>{}));
   if(isOwner)U(db.collection('tenants').orderBy('ts').onSnapshot(s=>{S.ten=s.docs.map(d=>({id:d.id,...d.data()}));renderTenants();renderHome()},()=>{}));
   U(db.collection('notices').orderBy('ts','desc').onSnapshot(s=>{S.notes=s.docs.map(d=>({id:d.id,...d.data()}));renderNotes()},()=>{}));
   U(db.collection('polls').orderBy('ts','desc').onSnapshot(s=>{S.polls=s.docs.map(d=>({id:d.id,...d.data()}));renderPolls();renderHome()},()=>{}));
   U(db.collection('votes').onSnapshot(s=>{S.votes=s.docs.map(d=>({id:d.id,...d.data()}));renderPolls();renderHome()},()=>{}));
   U((isOwner?db.collection('club'):db.collection('club').where('by','==',uid)).orderBy('date').onSnapshot(s=>{S.club=s.docs.map(d=>({id:d.id,...d.data()}));renderClub();renderHome();checkNotify()},()=>{}));
   U((isOwner?db.collection('faults'):db.collection('faults').where('by','==',uid)).orderBy('ts','desc').onSnapshot(s=>{S.faults=s.docs.map(d=>({id:d.id,...d.data()}));renderFaults();renderHome()},()=>{}));
-  U(db.doc('app/settings').onSnapshot(s=>{if(timer)clearTimeout(timer);msg('');S.set=s.exists?{...s.data()}:{};if($('sCoMail')!==document.activeElement)$('sCoMail').value=S.set.coMail||'';if($('sRules')!==document.activeElement)$('sRules').value=S.set.clubRules||DEF_RULES;renderAll()},err=>{clearTimeout(timer);msg('שגיאה בטעינה: '+(err.message||err))}));
+  U(db.doc('app/settings').onSnapshot(s=>{if(timer)clearTimeout(timer);msg('');S.set=s.exists?{...s.data()}:{};if($('sCoMail')!==document.activeElement)$('sCoMail').value=S.set.coMail||'';if($('sCoWa')!==document.activeElement)$('sCoWa').value=S.set.coWa||'';$('sWaAuto').checked=!!S.set.waAuto;if($('sRules')!==document.activeElement)$('sRules').value=S.set.clubRules||DEF_RULES;renderAll()},err=>{clearTimeout(timer);msg('שגיאה בטעינה: '+(err.message||err))}));
 }
 }
 </script>

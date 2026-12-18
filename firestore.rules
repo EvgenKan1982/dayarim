@@ -44,6 +44,12 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // תור הודעות וואטסאפ - כל משתמש מחובר יכול להוסיף הודעה לתור, רק הוועד רואה ומנהל
+    match /outbox/{id} {
+      allow create: if signedIn() && request.resource.data.status == 'pending' && request.resource.data.by == request.auth.uid;
+      allow read, update, delete: if isAdmin();
+    }
+
     // תקלות - דייר רואה ומוחק רק את שלו, הוועד מנהל הכול
     match /faults/{id} {
       allow read: if isAdmin() || mine();
