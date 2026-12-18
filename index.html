@@ -343,7 +343,7 @@ th{font-weight:500;color:var(--mut);font-size:14px}
   <div class="two">
     <div class="card">
       <h2 style="font-size:26px;margin-bottom:4px">סקרים פעילים</h2>
-      <p class="note" style="margin:0">כל דייר מצביע פעם אחת, ואפשר לשנות הצבעה כל עוד הסקר פתוח. ההצבעה לא אנונימית: הוועד רואה איזו דירה הצביעה לאיזו אפשרות.</p>
+      <p class="note" style="margin:0">כל דייר מצביע פעם אחת, ואפשר לשנות הצבעה כל עוד הסקר פתוח. לכל דירה יש קול אחד. ההצבעה לא אנונימית: הוועד רואה איזו דירה הצביעה לאיזו אפשרות.</p>
       <div id="pList"></div>
     </div>
   </div>
@@ -564,7 +564,7 @@ $('tForm').addEventListener('submit',async e=>{e.preventDefault();if(!db||!isOwn
   if(phone&&!isPhone(phone)){$('tMsg').textContent='מספר הטלפון לא תקין';return}
   if(S.ten.some(t=>(mail&&t.email&&norm(t.email)===mail)||(ph&&t.phone&&normPhone(t.phone)===ph))){$('tMsg').textContent='דייר עם המייל או הטלפון האלה כבר ברשימה';return}
   const pin=$('tPin').value.trim();if(!/^\d{6}$/.test(pin)){$('tMsg').textContent='צריך קוד אישי של 6 ספרות (אפשר ללחוץ "קוד אקראי")';return}
-  try{const name=$('tName').value.trim(),apt=$('tApt').value.trim();const keys=[];
+  try{const name=$('tName').value.trim(),apt=$('tApt').value.trim().replace(/\//g,'-');const keys=[];
     if(mail)keys.push(await loginKey('e',mail,pin));if(ph)keys.push(await loginKey('p',ph,pin));
     const r=await db.collection('tenants').add({email:mail,name,apt,phone,pin,keys,ts:Date.now()});
     for(const k of keys)await db.doc('logins/'+k).set({tid:r.id,name,apt,phone});
@@ -692,11 +692,17 @@ $('pForm').addEventListener('submit',async e=>{e.preventDefault();if(!db||!isOwn
   catch(err){$('pMsg').textContent='ההעלאה נכשלה: '+(err.message||err)}});
 document.addEventListener('click',async e=>{
   const v=e.target.closest('[data-vote]');
-  if(v&&db&&uid&&!v.disabled){try{const vid=v.dataset.vote+'_'+uid;await db.doc('votes/'+vid).set({pid:v.dataset.vote,uid,choice:+v.dataset.i,ts:Date.now()});
+  if(v&&db&&uid&&!v.disabled){const pid=v.dataset.vote,apt=String(me?.apt||'').trim();
+    if(!apt){infoPop('לא מוגדרת דירה','כדי להצביע, הוועד צריך לרשום את מספר הדירה שלך. פנו לוועד הבית.');return}
+    const other=S.voters.find(x=>x.pid===pid&&String(x.apt)===apt&&x.uid!==uid);
+    const blocked=()=>infoPop('כבר הצביעו מהדירה שלך','דייר אחר מדירה '+apt+' כבר הצביע בסקר הזה. לכל דירה יש קול אחד בלבד.');
+    if(demo&&other){blocked();return}
+    try{await db.doc('aptlocks/'+pid+'_'+apt).set({pid,uid,ts:Date.now()})}catch(err){blocked();return}
+    try{const vid=v.dataset.vote+'_'+uid;await db.doc('votes/'+vid).set({pid:v.dataset.vote,uid,choice:+v.dataset.i,ts:Date.now()});
     await db.doc('voters/'+vid).set({pid:v.dataset.vote,uid,choice:+v.dataset.i,apt:me?.apt||'',name:me?.name||'',ts:Date.now()}).catch(()=>{})}catch(err){msg('ההצבעה נכשלה: '+(err.message||err))}return}
   const b=e.target.closest('[data-poll]');if(!b||!db||!isOwner)return;
   if(b.dataset.s==='del'){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='בטוח?';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='מחיקה'}},3000);return}
-    try{await db.doc('polls/'+b.dataset.poll).delete();for(const x of S.votes.filter(x=>x.pid===b.dataset.poll)){await db.doc('votes/'+x.id).delete();await db.doc('voters/'+x.id).delete().catch(()=>{})}}catch(err){msg('המחיקה נכשלה: '+(err.message||err))}return}
+    try{await db.doc('polls/'+b.dataset.poll).delete();for(const x of S.votes.filter(x=>x.pid===b.dataset.poll)){await db.doc('votes/'+x.id).delete();const vr=S.voters.find(z=>z.id===x.id);await db.doc('voters/'+x.id).delete().catch(()=>{});if(vr&&vr.apt)await db.doc('aptlocks/'+x.pid+'_'+vr.apt).delete().catch(()=>{})}}catch(err){msg('המחיקה נכשלה: '+(err.message||err))}return}
   try{await db.doc('polls/'+b.dataset.poll).update({open:b.dataset.s==='open'})}catch(err){msg('העדכון נכשל: '+(err.message||err))}});
 
 /* club rules + signature */
@@ -734,6 +740,8 @@ function nextPop(){if(popCur||!popQ.length)return;popCur=popQ.shift();const ok=p
   $('popTx').textContent=(ok?'הוועד אישר את ההזמנה שלך לתאריך ':'הוועד לא אישר את ההזמנה לתאריך ')+heDate(popCur.date)+(ok?'. אירוע מוצלח!':'. לפרטים פנו לוועד הבית.');
   $('popOk').textContent=ok?'מעולה':'הבנתי';
   $('pop').classList.remove('hide');$('popOk').focus()}
+function infoPop(title,text){$('popRing').style.background='#d64527';$('popRing').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M12 7v6M12 17h.01"/></svg>';
+  $('popT').textContent=title;$('popTx').textContent=text;$('popOk').textContent='הבנתי';$('pop').classList.remove('hide');$('popOk').focus()}
 $('popOk').addEventListener('click',async()=>{$('pop').classList.add('hide');const c=popCur;popCur=null;
   if(c&&db){try{await db.doc('club/'+c.id).update({seen:true})}catch(e){}}nextPop()});
 
@@ -834,7 +842,7 @@ show(location.hash.slice(1));renderAll();
 
 function subscribe(timer){
   unsubs.forEach(u=>{try{typeof u==='function'&&u()}catch(e){}});unsubs=[];const U=x=>unsubs.push(x);
-  if(isOwner)U(db.collection('voters').onSnapshot(s=>{S.voters=s.docs.map(d=>({id:d.id,...d.data()}));renderPolls()},()=>{}));
+  if(isOwner||demo)U(db.collection('voters').onSnapshot(s=>{S.voters=s.docs.map(d=>({id:d.id,...d.data()}));renderPolls()},()=>{}));
   if(isOwner)U(db.collection('outbox').orderBy('ts','desc').onSnapshot(s=>{S.outbox=s.docs.map(d=>({id:d.id,...d.data()}));renderOutbox()},()=>{}));
   if(isOwner)U(db.collection('tenants').orderBy('ts').onSnapshot(s=>{S.ten=s.docs.map(d=>({id:d.id,...d.data()}));renderTenants();renderHome()},()=>{}));
   U(db.collection('notices').orderBy('ts','desc').onSnapshot(s=>{S.notes=s.docs.map(d=>({id:d.id,...d.data()}));renderNotes()},()=>{}));

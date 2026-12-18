@@ -16,6 +16,10 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/logins/$(get(memberPath()).data.h));
     }
     function tenant() { return isAdmin() || isMember(); }
+    // מספר הדירה של הדייר המחובר, כפי שהוועד רשם
+    function myApt() {
+      return get(/databases/$(database)/documents/logins/$(get(memberPath()).data.h)).data.apt;
+    }
     function mine() { return signedIn() && resource.data.by == request.auth.uid; }
     function onlyChanges(keys) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
@@ -47,8 +51,19 @@ service cloud.firestore {
       allow read: if tenant();
       allow create, update: if isMember()
         && request.resource.data.uid == request.auth.uid
-        && id == request.resource.data.pid + '_' + request.auth.uid;
+        && id == request.resource.data.pid + '_' + request.auth.uid
+        && get(/databases/$(database)/documents/aptlocks/$(request.resource.data.pid + '_' + myApt())).data.uid == request.auth.uid;
       allow delete: if isAdmin();
+    }
+
+    // נעילת הצבעה לפי דירה: קול אחד לכל דירה בכל סקר
+    match /aptlocks/{id} {
+      allow create: if isMember() && myApt() != ''
+        && id == request.resource.data.pid + '_' + myApt()
+        && request.resource.data.uid == request.auth.uid;
+      allow update: if isMember() && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+      allow read, delete: if isAdmin();
     }
 
     // פירוט הצבעות (איזו דירה הצביעה מה) - רק הוועד רואה
