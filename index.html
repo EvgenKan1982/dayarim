@@ -333,12 +333,17 @@ th{font-weight:500;color:var(--mut);font-size:14px}
 .opt.mine{border-color:var(--ink);font-weight:700}
 .opt .row{position:relative;display:flex;justify-content:space-between;gap:10px}
 .optin{display:grid;gap:8px}
+.det{margin:10px 0 4px;padding:12px;border-radius:12px;background:rgba(255,255,255,.07);display:grid;gap:12px;animation:rise .3s ease both}
+.dgrp b{display:block;margin-bottom:6px}
+.apts{display:flex;flex-wrap:wrap;gap:6px}
+.apt{font-size:13px;padding:3px 10px;border-radius:14px;background:rgba(76,201,149,.18);color:#d9fbe9}
+.apt.miss{background:rgba(255,255,255,.08);color:rgba(255,255,255,.6)}
 </style>
 <section id="v-polls" class="hide">
   <div class="two">
     <div class="card">
       <h2 style="font-size:26px;margin-bottom:4px">סקרים פעילים</h2>
-      <p class="note" style="margin:0">כל דייר מצביע פעם אחת. אפשר לשנות הצבעה כל עוד הסקר פתוח.</p>
+      <p class="note" style="margin:0">כל דייר מצביע פעם אחת, ואפשר לשנות הצבעה כל עוד הסקר פתוח. ההצבעה לא אנונימית: הוועד רואה איזו דירה הצביעה לאיזו אפשרות.</p>
       <div id="pList"></div>
     </div>
   </div>
@@ -662,6 +667,17 @@ S.polls=[];S.votes=[];
 function renderPolls(){
   $('pList').innerHTML=S.polls.length?S.polls.map(p=>pollHtml(p,false)).join(''):'<p class="empty">אין סקרים כרגע.</p>';
   $('aPolls').innerHTML=S.polls.length?S.polls.map(p=>pollHtml(p,true)).join(''):'<p class="empty">עוד לא נוצרו סקרים.</p>'}
+/* poll breakdown (committee only) */
+S.voters=[];const openDet=new Set();
+const aptSort=(a,b)=>String(a).localeCompare(String(b),'he',{numeric:true});
+function breakdown(p,vs){if(!openDet.has(p.id))return'';
+  const rows=vs.map(v=>{const x=S.voters.find(z=>z.id===v.id)||{};return{apt:x.apt||'',name:x.name||'',choice:v.choice}}).sort((a,b)=>aptSort(a.apt,b.apt));
+  const voted=new Set(rows.map(r=>r.apt).filter(Boolean));
+  const missing=[...new Set(S.ten.filter(t=>t.apt&&!t.admin).map(t=>t.apt))].filter(a=>!voted.has(a)).sort(aptSort);
+  return '<div class="det">'+(p.opts||[]).map((o,i)=>{const g=rows.filter(r=>r.choice===i);
+      return '<div class="dgrp"><b>'+esc(o)+' <span class="tag">'+g.length+'</span></b><div class="apts">'+(g.length?g.map(r=>'<span class="apt" title="'+esc(r.name)+'">'+(r.apt?'דירה '+esc(r.apt):'לא ידוע')+(r.name?' · '+esc(r.name):'')+'</span>').join(''):'<span class="note">אף דירה</span>')+'</div></div>'}).join('')+
+    (missing.length?'<div class="dgrp"><b>עוד לא הצביעו <span class="tag">'+missing.length+'</span></b><div class="apts">'+missing.map(a=>'<span class="apt miss">דירה '+esc(a)+'</span>').join('')+'</div></div>':'')+'</div>'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pdet]');if(!b||!isOwner)return;const id=b.dataset.pdet;openDet.has(id)?openDet.delete(id):openDet.add(id);renderPolls()});
 function pollHtml(p,adm){
     const vs=S.votes.filter(v=>v.pid===p.id),tot=vs.length,mine=vs.find(v=>v.uid&&v.uid===uid);
     const showRes=!p.open||!!mine||adm;
@@ -669,17 +685,18 @@ function pollHtml(p,adm){
       (p.opts||[]).map((o,i)=>{const n=vs.filter(v=>v.choice===i).length,pc=tot?Math.round(n*100/tot):0;
         return '<button type="button" class="opt'+(mine&&mine.choice===i?' mine':'')+'" data-vote="'+esc(p.id)+'" data-i="'+i+'"'+(p.open&&uid&&!adm?'':' disabled')+'>'+(showRes?'<span class="fill" style="width:'+pc+'%"></span>':'')+'<span class="row"><span>'+esc(o)+(mine&&mine.choice===i?' ✓':'')+'</span>'+(showRes?'<span>'+pc+'% · '+n+'</span>':'')+'</span></button>'}).join('')+
       '<div class="note">'+tot+' הצבעות · '+heDate(p.date)+(showRes?'':' · התוצאות יוצגו אחרי שתצביעו')+'</div>'+
-      (adm?'<div class="own"><button type="button" class="ghost" data-poll="'+esc(p.id)+'" data-s="'+(p.open?'close':'open')+'">'+(p.open?'סגירת הסקר':'פתיחה מחדש')+'</button><button type="button" class="ghost" data-poll="'+esc(p.id)+'" data-s="del">מחיקה</button></div>':'')+'</div>'}
+      (adm?breakdown(p,vs)+'<div class="own"><button type="button" class="ghost" data-pdet="'+esc(p.id)+'">'+(openDet.has(p.id)?'הסתרת הפירוט':'פירוט לפי דירות')+'</button><button type="button" class="ghost" data-poll="'+esc(p.id)+'" data-s="'+(p.open?'close':'open')+'">'+(p.open?'סגירת הסקר':'פתיחה מחדש')+'</button><button type="button" class="ghost" data-poll="'+esc(p.id)+'" data-s="del">מחיקה</button></div>':'')+'</div>'}
 $('pForm').addEventListener('submit',async e=>{e.preventDefault();if(!db||!isOwner)return;
   const opts=['pO1','pO2','pO3','pO4'].map(i=>$(i).value.trim()).filter(Boolean);if(opts.length<2){$('pMsg').textContent='צריך לפחות שתי אפשרויות';return}
   try{await db.collection('polls').add({q:$('pQ').value.trim(),opts,open:true,date:ymd(new Date()),ts:Date.now()});['pQ','pO1','pO2','pO3','pO4'].forEach(i=>$(i).value='');$('pMsg').textContent='הסקר עלה ✓'}
   catch(err){$('pMsg').textContent='ההעלאה נכשלה: '+(err.message||err)}});
 document.addEventListener('click',async e=>{
   const v=e.target.closest('[data-vote]');
-  if(v&&db&&uid&&!v.disabled){try{await db.doc('votes/'+v.dataset.vote+'_'+uid).set({pid:v.dataset.vote,uid,choice:+v.dataset.i,ts:Date.now()})}catch(err){msg('ההצבעה נכשלה: '+(err.message||err))}return}
+  if(v&&db&&uid&&!v.disabled){try{const vid=v.dataset.vote+'_'+uid;await db.doc('votes/'+vid).set({pid:v.dataset.vote,uid,choice:+v.dataset.i,ts:Date.now()});
+    await db.doc('voters/'+vid).set({pid:v.dataset.vote,uid,choice:+v.dataset.i,apt:me?.apt||'',name:me?.name||'',ts:Date.now()}).catch(()=>{})}catch(err){msg('ההצבעה נכשלה: '+(err.message||err))}return}
   const b=e.target.closest('[data-poll]');if(!b||!db||!isOwner)return;
   if(b.dataset.s==='del'){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='בטוח?';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='מחיקה'}},3000);return}
-    try{await db.doc('polls/'+b.dataset.poll).delete();for(const x of S.votes.filter(x=>x.pid===b.dataset.poll))await db.doc('votes/'+x.id).delete()}catch(err){msg('המחיקה נכשלה: '+(err.message||err))}return}
+    try{await db.doc('polls/'+b.dataset.poll).delete();for(const x of S.votes.filter(x=>x.pid===b.dataset.poll)){await db.doc('votes/'+x.id).delete();await db.doc('voters/'+x.id).delete().catch(()=>{})}}catch(err){msg('המחיקה נכשלה: '+(err.message||err))}return}
   try{await db.doc('polls/'+b.dataset.poll).update({open:b.dataset.s==='open'})}catch(err){msg('העדכון נכשל: '+(err.message||err))}});
 
 /* club rules + signature */
@@ -740,6 +757,7 @@ function demoSeed(){
     notices:[{text:'ביום ראשון בין 9:00 ל־12:00 יופסקו המים בבניין לצורך תיקון המשאבות. סליחה על אי הנוחות.',date:d(0),ts:t}],
     polls:[{id:'p1',q:'להחליף את חברת האחזקה בסוף השנה?',opts:['כן, להחליף','לא, להישאר','צריך עוד מידע'],open:true,date:d(-2),ts:t-1},{id:'p2',q:'להוסיף ספסלים בגינה?',opts:['בעד','נגד'],open:false,date:d(-20),ts:t-2}],
     votes:[...[0,0,0,1,2,0,1].map((c,i)=>({id:'p1_v'+i,pid:'p1',uid:'v'+i,choice:c})),...[0,0,0,1].map((c,i)=>({id:'p2_v'+i,pid:'p2',uid:'v'+i,choice:c}))],
+    voters:[...[0,0,0,1,2,0,1].map((c,i)=>({id:'p1_v'+i,pid:'p1',uid:'v'+i,choice:c,apt:['3','14','31','7','22','18','40'][i],name:['אבי','מיכל לוי','יוסי כהן','רונית','דני אברהם','שרה','משה'][i]})),...[0,0,0,1].map((c,i)=>({id:'p2_v'+i,pid:'p2',uid:'v'+i,choice:c,apt:['3','14','31','7'][i],name:['אבי','מיכל לוי','יוסי כהן','רונית'][i]}))],
     club:[{date:d(12),apt:'14',first:'מיכל',last:'לוי',reason:'יום הולדת 40',status:'wait',by:'v1',ts:t-5},{date:d(20),apt:'31',first:'יוסי',last:'כהן',reason:'מסיבת חנוכה לילדים',status:'ok',seen:true,by:'v2',ts:t-6}],
     faults:[{cat:'מעלית',urg:'דחופה',where:'מעלית ימנית',desc:'המעלית נתקעת בין קומה 8 ל־9 ונפתחת רק בניסיון שני.',apt:'22',name:'דני',date:d(0),status:'open',sent:true,by:'v3',ts:t-1},
       {cat:'חשמל ותאורה',urg:'רגילה',where:'חניון -1',desc:'שלוש מנורות לא דולקות ליד המחסנים.',apt:'7',name:'רונית',date:d(-3),status:'work',sent:true,by:'v4',ts:t-2},
@@ -816,6 +834,7 @@ show(location.hash.slice(1));renderAll();
 
 function subscribe(timer){
   unsubs.forEach(u=>{try{typeof u==='function'&&u()}catch(e){}});unsubs=[];const U=x=>unsubs.push(x);
+  if(isOwner)U(db.collection('voters').onSnapshot(s=>{S.voters=s.docs.map(d=>({id:d.id,...d.data()}));renderPolls()},()=>{}));
   if(isOwner)U(db.collection('outbox').orderBy('ts','desc').onSnapshot(s=>{S.outbox=s.docs.map(d=>({id:d.id,...d.data()}));renderOutbox()},()=>{}));
   if(isOwner)U(db.collection('tenants').orderBy('ts').onSnapshot(s=>{S.ten=s.docs.map(d=>({id:d.id,...d.data()}));renderTenants();renderHome()},()=>{}));
   U(db.collection('notices').orderBy('ts','desc').onSnapshot(s=>{S.notes=s.docs.map(d=>({id:d.id,...d.data()}));renderNotes()},()=>{}));

@@ -51,6 +51,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // פירוט הצבעות (איזו דירה הצביעה מה) - רק הוועד רואה
+    match /voters/{id} {
+      allow create, update: if isMember()
+        && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.pid + '_' + request.auth.uid;
+      allow read, delete: if isAdmin();
+    }
+
     // הזמנות מועדון - דייר רואה רק את שלו, הוועד רואה הכול ומאשר
     match /club/{id} {
       allow read: if isAdmin() || (isMember() && mine());
