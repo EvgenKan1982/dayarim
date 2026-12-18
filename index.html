@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1d1f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="firebase-config.js"></script>
+<script type="module" src="app-firebase.js"></script>
+<title>אפליקציית דיירים – מנחם בגין 28</title>
+<meta name="claude:search" content="מסך כניסה עם תמונת הבניין, ברכת ברוכים הבאים, התחברות במייל או בטלפון של הדייר ומצב הדגמה עם נתונים לדוגמה. אפליקציה לדיירי בניין שבודקת אם חברת הניהול והאחזקה עומדת בהתחייבויות שבחוזה. הדיירים קוראים את הודעות הוועד, מצביעים בסקרים, מזמינים את מועדון הדיירים, ופותחים תקלות שנשלחות לחברת האחזקה במייל. כולל מאגר דיירים עם טלפון ומייל. בעברית, מימין לשמאל, בגווני אבן ואפור עם אדום חותמת.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eeebe5,#17191b);--card:light-dark(#fff,#22262a);--ink:light-dark(#1c1d1f,#eef0f1);--mut:light-dark(#5d6166,#a6adb4);--slate:light-dark(#2f3e46,#3d515c);--line:light-dark(#d9d4cb,#343a40);--ok:light-dark(#2e7d4f,#5cc489);--part:light-dark(#b7791f,#e6b450);--bad:light-dark(#d64527,#ff7a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+.wrap{max-width:460px;margin:0 auto;padding:0 16px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border:0;border-radius:10px;padding:0 18px;cursor:pointer;background:var(--slate);color:#fff;font-weight:500}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card)}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.card{background:var(--card);border-radius:16px;padding:20px}
+.hide{display:none!important}
+.note{font-size:13px;color:var(--mut)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.enter{animation:fade .35s ease both}
+.enter .card,.enter .board,.enter .tile,.enter .hi,.enter #logout{animation:rise .45s cubic-bezier(.2,.7,.2,1) both}
+.enter .hi{animation-delay:0s}.enter .board{animation-delay:.05s}
+.enter .tile:nth-child(1){animation-delay:.1s}.enter .tile:nth-child(2){animation-delay:.15s}.enter .tile:nth-child(3){animation-delay:.2s}.enter .tile:nth-child(4){animation-delay:.25s}.enter .tile:nth-child(5){animation-delay:.3s}
+.enter .two>*:nth-child(1){animation-delay:.04s}.enter .two>*:nth-child(2){animation-delay:.12s}
+.enter #logout{animation-delay:.3s}
+#bar{transition:transform .3s ease,opacity .3s}#bar.hide{display:block!important;position:fixed;inset-inline:0;transform:translateY(-100%);opacity:0;pointer-events:none}
+.duty,.notice,.poll{animation:fade .3s ease both}
+#login:not(.hide){animation:rise .35s ease both}
+.sendbox:not(.hide){animation:rise .35s ease both}
+button,.opt{transition:transform .15s ease,background .2s,border-color .2s}
+button:active{transform:scale(.97)}
+#gate.leave{animation:fade .4s ease reverse both}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:rgba(16,22,28,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.14);color:#fff;position:sticky;top:0;z-index:5}
+header .wrap{display:flex;align-items:center;gap:14px;padding-block:10px}
+header h1{font-size:clamp(20px,4vw,26px);font-weight:700}
+#back{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);flex:none}
+#status{font-size:13px;padding:6px 16px;background:var(--bad);color:#fff;text-align:center;position:relative;z-index:6}
+</style>
+<style>
+#gate{position:fixed;inset:0;z-index:50;display:grid;place-items:end center;background:#1c1d1f url("building.jpg") center 30%/cover no-repeat;overflow:auto}
+#gate::before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(15,18,20,.15) 0%,rgba(15,18,20,.25) 40%,rgba(15,18,20,.85) 100%)}
+.gin{position:relative;width:min(460px,100%);padding:24px 20px max(40px,env(safe-area-inset-bottom));text-align:center;color:#fff}
+.gin h1{font-size:clamp(34px,7vw,56px);line-height:1.05;font-weight:700;text-shadow:0 2px 18px rgba(0,0,0,.5)}
+.gin h1 span{display:block;color:#4cc995}
+.gin .demo{display:block;margin:14px auto 0;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:30px;min-width:200px;font-weight:500}
+.gin .big{margin-top:26px;min-width:220px;min-height:54px;font-size:19px;border-radius:30px;background:#fff;color:#1c1d1f;font-weight:700}
+#login{margin-top:22px;background:rgba(255,255,255,.96);color:#1c1d1f;border-radius:18px;padding:20px;text-align:start}
+#login label{color:#5d6166}
+#login input{background:#fff;color:#1c1d1f;border-color:#cfc9bf;direction:ltr;text-align:left}
+#gErr{color:#c23a1d;font-size:14px;min-height:1.2em;margin:4px 0 0}
+</style>
+<div id="gate">
+  <div class="gin">
+    <h1>ברוכים הבאים לאפליקציית ניהול <span>מנחם בגין 28</span></h1>
+    <button class="big" id="gOpen" type="button">התחבר</button>
+    <button class="demo" id="gDemo" type="button">צפייה בהדגמה</button>
+    <button class="demo" id="gAdmin" type="button" style="border-style:dashed">כניסת ועד הבית</button>
+    <form id="login" class="hide">
+      <div><label for="gMail">המייל או מספר הטלפון שלך</label><input id="gMail" type="text" autocomplete="username" required placeholder="0501234567 / name@gmail.com" style="direction:ltr;text-align:left"></div>
+      <button type="submit" id="gGo">כניסה</button>
+      <p id="gErr" role="alert"></p>
+    </form>
+  </div>
+</div>
+<style>
+.signrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.signrow button{display:inline-flex;align-items:center;gap:8px}
+.signok{color:#9ff0c9;font-weight:700}
+#dlg{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(8,12,16,.65);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:fade .25s ease both}
+#dlg .box{width:min(440px,100%);max-height:calc(100vh - 32px);overflow:auto;background:rgba(24,34,42,.96);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:18px;animation:rise .3s ease both;display:grid;gap:14px}
+#dlg h2{font-size:24px}
+#rulesText{white-space:pre-wrap;background:rgba(255,255,255,.07);border-radius:12px;padding:14px;max-height:26vh;overflow:auto;font-size:15px;line-height:1.7}
+#pad{width:100%;height:140px;background:#fff;border-radius:12px;touch-action:none;cursor:crosshair;display:block}
+#dlg label.chk{display:flex;gap:10px;align-items:center;color:#fff;font-size:15px;margin:0}
+#dlg label.chk input{width:22px;min-height:22px;flex:none;accent-color:#4cc995}
+#dlg .acts{display:flex;gap:10px;flex-wrap:wrap}
+#dlg .acts .go{background:#4cc995;color:#12382a;font-weight:700}
+#dlg .acts .gh{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28)}
+#dlgErr{color:#ffb4a2;font-size:14px;margin:0;min-height:1em}
+.sigimg{display:block;max-width:180px;height:auto;background:#fff;border-radius:8px;margin-top:6px}
+</style>
+<div id="dlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="box">
+    <h2 id="dlgT">תקנון מועדון הדיירים</h2>
+    <div id="rulesText"></div>
+    <div>
+      <label for="pad" style="color:rgba(255,255,255,.8)">חתמו כאן באצבע או בעכבר</label>
+      <canvas id="pad" width="600" height="140"></canvas>
+    </div>
+    <label class="chk"><input type="checkbox" id="agree"> קראתי את התקנון ואני מתחייב/ת לפעול לפיו</label>
+    <p id="dlgErr"></p>
+    <div class="acts"><button type="button" class="go" id="dlgOk">אישור וחתימה</button><button type="button" class="gh" id="padClear">ניקוי החתימה</button><button type="button" class="gh" id="dlgCancel">ביטול</button></div>
+  </div>
+</div>
+<style>
+#pop{position:fixed;inset:0;z-index:45;display:grid;place-items:center;padding:20px;background:rgba(8,12,16,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:fade .25s ease both}
+#pop .box{width:min(360px,100%);text-align:center;background:rgba(24,34,42,.97);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:26px 22px;animation:rise .35s ease both;display:grid;gap:10px;justify-items:center}
+#pop .ring{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;animation:popin .5s cubic-bezier(.2,1.6,.4,1) .1s both}
+#pop .ring svg{width:38px;height:38px}
+#pop h2{font-size:24px}
+#pop p{margin:0;color:rgba(255,255,255,.85)}
+#pop button{margin-top:8px;min-width:160px;background:#4cc995;color:#12382a;font-weight:700}
+@keyframes popin{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+</style>
+<div id="pop" class="hide" role="alertdialog" aria-modal="true" aria-labelledby="popT">
+  <div class="box"><span class="ring" id="popRing"></span><h2 id="popT"></h2><p id="popTx"></p><button type="button" id="popOk">מעולה</button></div>
+</div>
+<style>
+#demoBar{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:30px;background:rgba(18,56,42,.92);border:1px solid #4cc995;color:#fff;font-size:14px;white-space:nowrap;animation:rise .35s ease both}
+body.demo main,body.demo #v-home{padding-bottom:96px}
+#demoBar button{min-height:34px;padding:0 14px;font-size:14px;border-radius:20px;background:#4cc995;color:#12382a;font-weight:700}
+</style>
+<div id="demoBar" class="hide"><span>מצב הדגמה · נתונים לדוגמה</span><button type="button" id="demoExit">יציאה</button></div>
+<header id="bar" class="hide">
+  <div class="wrap">
+    <button id="back" type="button">→ לתפריט</button>
+    <h1 id="barTitle"></h1>
+  </div>
+</header>
+<div id="status" class="hide"></div>
+<style>
+#v-home{position:relative;min-height:100vh;padding:max(36px,env(safe-area-inset-top)) 0 48px}
+body{background:#1c1d1f}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:#1c1d1f url("building.jpg") center 35%/cover no-repeat}
+body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(15,18,20,.35),rgba(15,18,20,.7));transition:background .3s}
+body.inner::after{background:linear-gradient(180deg,rgba(12,16,20,.62),rgba(12,16,20,.85))}
+#v-home .wrap{position:relative}
+.hi{color:#fff;margin-bottom:22px}
+.hi h2{font-size:clamp(28px,5vw,44px);font-weight:700;line-height:1.1;text-shadow:0 2px 14px rgba(0,0,0,.4)}
+.hi p{margin:6px 0 0;opacity:.85}
+.board{margin-bottom:14px;padding:16px 18px;border-radius:18px;background:rgba(20,30,38,.5);border:1px solid rgba(255,255,255,.25);color:#fff;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 14px 30px -18px rgba(0,0,0,.8)}
+.board h3{font-size:20px;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.board h3::before{content:"";width:10px;height:10px;border-radius:50%;background:#4cc995}
+.nlist{display:grid;gap:6px}
+.notice{font-size:17px}
+.notice{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.1);line-height:1.4}
+.notice .d{font-size:12px;opacity:.7;margin-inline-start:6px;white-space:nowrap}
+.notice button{min-height:30px;padding:0 10px;font-size:13px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);flex:none}
+.nempty{opacity:.75;font-size:15px;padding:4px 2px}
+#nForm{display:flex;gap:8px;margin-top:10px}
+#nForm input{background:rgba(255,255,255,.92);color:#1c1d1f;border-color:transparent}
+#nForm .attach{flex:none;margin:0;width:44px;min-height:44px;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);cursor:pointer;font-size:20px}
+.nfile{margin:6px 0 0;font-size:13px;opacity:.85}.nfile:empty{display:none}
+.notice a{color:#b5f5d6;font-weight:700;display:inline-block;margin-top:4px}
+#nForm button{background:#4cc995;color:#1c1d1f;font-weight:700;flex:none}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;min-height:96px;padding:12px;border-radius:14px;background:rgba(20,30,38,.42);border:1px solid rgba(255,255,255,.22);color:#fff;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 14px 30px -18px rgba(0,0,0,.8);transition:transform .2s ease,background .2s}
+.tile:hover{transform:translateY(-3px);background:rgba(20,30,38,.6)}
+.tile:active{transform:scale(.97)}
+.tile:focus-visible{outline:3px solid #4cc995;outline-offset:3px}
+.tile .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff}
+.tile .ic svg{width:19px;height:19px}
+.tile b{font-size:15px;display:block}
+.tile small{font-size:12px;color:rgba(255,255,255,.78);display:block;margin-top:2px;line-height:1.35}
+.tile .cnt{font-size:12px;font-weight:700;color:#9ff0c9;margin-top:4px;display:block}
+.tile .cnt:empty{display:none}
+#logout{margin-top:22px;background:rgba(20,30,38,.42);border:1px solid rgba(255,255,255,.25);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+</style>
+<section id="v-home" class="hide">
+  <div class="wrap">
+    <div class="hi"><h2 id="homeHi">שלום</h2><p>מנחם בגין 28 · מה תרצו לעשות?</p></div>
+    <div class="board">
+      <h3>הודעות הוועד</h3>
+      <div class="nlist" id="nList"><p class="nempty">אין הודעות כרגע.</p></div>
+    </div>
+    <div class="tiles">
+      <button class="tile" data-go="club"><span class="ic" style="background:#2f6f8f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 15h3"/></svg></span><span><b>הזמנת מועדון</b><small>הזמנת מועדון הדיירים לאירוע</small><span class="cnt" id="kClub"></span></span></button>
+      <button class="tile" data-go="faults"><span class="ic" style="background:#d64527"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span><span><b>פתיחת תקלה</b><small>דיווח לחברת האחזקה</small><span class="cnt" id="kFault"></span></span></button>
+            <button class="tile" data-go="polls"><span class="ic" style="background:#b7791f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span><b>סקרים</b><small>הצבעה על החלטות בבניין</small><span class="cnt" id="kPoll"></span></span></button>
+      <button class="tile hide" data-go="admin" id="tileTen"><span class="ic" style="background:#5a4a8a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg></span><span><b>ניהול הוועד</b><small>אישורים, תקלות, סקרים ודיירים</small><span class="cnt" id="kTen"></span></span></button>
+    </div>
+    <button id="logout" type="button">התנתקות</button>
+  </div>
+</section>
+
+<style>
+main{padding-block:20px 60px}
+.empty{padding:30px 10px;text-align:center;color:var(--mut)}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:20px;background:var(--bg);color:var(--mut);margin-inline-start:6px}
+.row-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.row-top select{width:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+form{display:grid;gap:12px}
+.duty{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+.duty .x{min-height:36px;padding:0 10px;font-size:14px;flex:none}
+.prop{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--ink);margin:0}
+.prop input{width:22px;min-height:22px;margin-top:2px;flex:none}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+</style>
+<style>
+main{--ink:#fff;--mut:rgba(255,255,255,.74);--line:rgba(255,255,255,.16);--card:rgba(20,30,38,.5);--bg:rgba(255,255,255,.08);color:#fff}
+main .card{background:rgba(20,30,38,.5);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 20px 44px -24px rgba(0,0,0,.85);border-radius:20px}
+main .card h2{display:flex;align-items:center;gap:10px}
+main .card h2::before{content:"";width:6px;height:26px;border-radius:3px;background:#4cc995;flex:none}
+main input,main select,main textarea{background:rgba(255,255,255,.93);color:#1c1d1f;border-color:transparent}
+main input::placeholder,main textarea::placeholder{color:#7a7f85}
+main label{color:rgba(255,255,255,.8)}
+main button{background:#4cc995;color:#1c1d1f;font-weight:700}
+main button.ghost{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.28);font-weight:500}
+main .duty{border-bottom-color:rgba(255,255,255,.14)}
+main .tag{background:rgba(255,255,255,.14);color:#fff}
+main .tag.sent{background:rgba(76,201,149,.25);color:#b5f5d6}
+main .tag.unsent{background:rgba(255,180,162,.18);color:#ffd2c6}
+main .empty{color:rgba(255,255,255,.65)}
+main .seg label{color:#fff;border-color:rgba(255,255,255,.3)}
+main .seg label:has(input:checked){border-color:#4cc995;background:rgba(76,201,149,.18)}
+main .opt{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.22);color:#fff}
+main .opt .fill{background:rgba(76,201,149,.35)}
+main .opt.mine{border-color:#4cc995}
+main .sendbox{border-color:#4cc995;background:rgba(76,201,149,.12)}
+main .ml{background:#4cc995;color:#1c1d1f}
+main{padding-top:22px}
+</style>
+<main class="wrap">
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<style>
+.callout{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;margin-bottom:16px;border-radius:14px;background:rgba(76,201,149,.12);border:1px solid rgba(76,201,149,.4)}
+.callout .ci{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#4cc995;color:#12382a}
+.callout .ci svg{width:22px;height:22px}
+.callout b{display:block;font-size:17px}
+.callout span{font-size:15px;color:rgba(255,255,255,.85)}
+.callout #cWhen{display:block;margin-top:4px;color:#9ff0c9;font-weight:700}
+.callout #cWhen:empty{display:none}
+.st{display:inline-block;font-size:13px;font-weight:500;padding:2px 10px;border-radius:20px;color:#fff}
+.own{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.own button{min-height:36px;padding:0 12px;font-size:14px}
+.sendbox{border:2px solid var(--ok);border-radius:14px;padding:16px;margin-top:14px;display:grid;gap:10px}
+.sendbox a{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;font-weight:700;text-decoration:none;color:#fff}
+.ml{background:var(--slate)}
+</style>
+<section id="v-club" class="hide">
+  <div class="two">
+    <div class="card">
+      <h2 style="font-size:26px;margin-bottom:14px">הזמנת מועדון דיירים</h2>
+      <div class="callout"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M9 15.5l2 2 4-4"/></svg></span><div><b>אישור ההזמנה</b><span>ההזמנה תאושר עד שבוע לפני מועד האירוע.</span><span id="cWhen"></span></div></div>
+      <form id="cForm">
+        <div><label for="cDate">תאריך האירוע</label><input id="cDate" type="date" required></div>
+        <div><label for="cApt">מספר דירה</label><input id="cApt" inputmode="numeric" required></div>
+        <div class="grid2">
+          <div><label for="cFirst">שם פרטי</label><input id="cFirst" required></div>
+          <div><label for="cLast">שם משפחה</label><input id="cLast" required></div>
+        </div>
+        <div><label for="cReason">סיבת ההזמנה</label><textarea id="cReason" rows="3" required placeholder="למשל: יום הולדת לבת"></textarea></div>
+        <div class="signrow" id="signRow">
+          <button type="button" class="ghost" id="cSign"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3-1 4-4 6-4s1 3 3 3 3-5 5-5 2 2 4 2"/><path d="M14 4l6 6-8 8H6v-6z"/></svg> חתימה על תקנון המועדון</button>
+          <span class="signok hide" id="cSigned">✓ התקנון נחתם</span>
+        </div>
+        <p class="note" style="margin:-4px 0 0">חובה לחתום על התקנון. בלי חתימה ההזמנה לא תאושר.</p>
+        <button type="submit" id="cSave">שליחת הזמנה</button>
+        <p class="note" id="cMsg"></p>
+      </form>
+    </div>
+    <div class="card">
+      <h2 style="font-size:26px;margin-bottom:14px" id="cListTitle">ההזמנות שלי</h2>
+      <div id="cList"></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-faults" class="hide">
+  <div class="two">
+    <div class="card">
+      <h2 style="font-size:26px;margin-bottom:14px">פתיחת תקלה</h2>
+      <form id="fForm">
+        <div class="grid2">
+          <div><label for="fCat">סוג התקלה</label><select id="fCat"><option>מעלית</option><option>חשמל ותאורה</option><option>אינסטלציה ונזילות</option><option>ניקיון</option><option>דלת כניסה ואינטרקום</option><option>חניון</option><option>גינה</option><option>אחר</option></select></div>
+          <div><label for="fUrg">דחיפות</label><select id="fUrg"><option>רגילה</option><option>דחופה</option></select></div>
+        </div>
+        <div><label for="fWhere">מיקום</label><input id="fWhere" required placeholder="למשל: לובי, קומה 7, חניון -1"></div>
+        <div><label for="fDesc">תיאור התקלה</label><textarea id="fDesc" rows="4" required></textarea></div>
+        <div class="grid2">
+          <div><label for="fApt">מספר דירה</label><input id="fApt" inputmode="numeric"></div>
+          <div><label for="fName">שם</label><input id="fName"></div>
+        </div>
+        <button type="submit" id="fSave">שלח</button>
+        <p class="note" id="fMsg"></p>
+      </form>
+      <div id="fSend" class="sendbox hide">
+        <b>התקלה נשמרה. עכשיו שלחו אותה לחברת האחזקה:</b>
+        <a id="fMl" class="ml" target="_blank" rel="noopener">שליחה במייל</a>
+        <button type="button" class="ghost" id="fCopy">העתקת נוסח התקלה</button>
+        <button type="button" id="fMark">✓ סימון: התקלה נשלחה לחברת האחזקה</button>
+        <p class="note" id="fSendNote" style="margin:0"></p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row-top"><h2 style="font-size:26px">התקלות שלי</h2><select id="fFilter" aria-label="סינון"><option value="">הכול</option><option value="open">פתוחות</option><option value="work">בטיפול</option><option value="done">טופלו</option></select></div>
+      <div id="fList"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.poll{padding:16px 0;border-bottom:1px solid var(--line)}
+.poll h3{font-size:20px;margin-bottom:10px}
+.opt{all:unset;box-sizing:border-box;cursor:pointer;display:block;position:relative;overflow:hidden;width:100%;min-height:46px;margin-bottom:8px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.opt:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
+.opt[disabled]{cursor:default}
+.opt .fill{position:absolute;inset-block:0;inset-inline-start:0;background:color-mix(in srgb,var(--slate) 16%,transparent)}
+.opt.mine{border-color:var(--ink);font-weight:700}
+.opt .row{position:relative;display:flex;justify-content:space-between;gap:10px}
+.optin{display:grid;gap:8px}
+</style>
+<section id="v-polls" class="hide">
+  <div class="two">
+    <div class="card">
+      <h2 style="font-size:26px;margin-bottom:4px">סקרים פעילים</h2>
+      <p class="note" style="margin:0">כל דייר מצביע פעם אחת. אפשר לשנות הצבעה כל עוד הסקר פתוח.</p>
+      <div id="pList"></div>
+    </div>
+  </div>
+</section>
+<style>
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;margin:0 -2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:40px;padding:0 16px;border-radius:22px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25);font-weight:500}
+.chips button[aria-selected=true]{background:#4cc995;color:#12382a;border-color:#4cc995;font-weight:700}
+.chips .b{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-inline-start:6px;border-radius:10px;background:#d64527;color:#fff;font-size:12px;font-weight:700}
+.chips button[aria-selected=true] .b{background:#12382a;color:#4cc995}
+.apanel{display:grid;gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi{background:rgba(255,255,255,.08);border-radius:12px;padding:10px;text-align:center}
+.kpi b{display:block;font-size:26px;line-height:1.1}
+.kpi span{font-size:12px;color:rgba(255,255,255,.75)}
+.cbar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2em;gap:8px;align-items:center;font-size:14px;margin-top:8px}
+.cbar i{display:block;height:10px;border-radius:5px;background:#4cc995}
+.sub{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.sub button{min-height:34px;padding:0 12px;font-size:13px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#fff;font-weight:500}
+.sub button[aria-selected=true]{border-color:#4cc995;color:#9ff0c9}
+#nForm2wrap #nForm input{background:rgba(255,255,255,.93)}
+</style>
+<section id="v-admin" class="hide">
+  <nav class="chips" id="aTabs" aria-label="ניהול">
+    <button type="button" data-a="club" aria-selected="true">מועדון<span class="b" id="bClub"></span></button>
+    <button type="button" data-a="faults">תקלות<span class="b" id="bFault"></span></button>
+    <button type="button" data-a="polls">סקרים</button>
+    <button type="button" data-a="notes">הודעות</button>
+    <button type="button" data-a="tenants">דיירים</button>
+    <button type="button" data-a="settings">הגדרות</button>
+  </nav>
+
+  <div class="apanel" data-p="club">
+    <div class="card">
+      <h2 style="font-size:24px;margin-bottom:12px">הזמנות מועדון</h2>
+      <div class="sub" id="acFilter"><button type="button" data-f="wait" aria-selected="true">ממתינות</button><button type="button" data-f="ok">מאושרות</button><button type="button" data-f="no">נדחו</button><button type="button" data-f="all">הכול</button></div>
+      <div id="aClub"></div>
+    </div>
+  </div>
+
+  <div class="apanel hide" data-p="faults">
+    <div class="card">
+      <h2 style="font-size:24px;margin-bottom:12px">דוח תקלות</h2>
+      <div class="kpis"><div class="kpi"><b id="kpOpen">0</b><span>פתוחות</span></div><div class="kpi"><b id="kpWork">0</b><span>בטיפול</span></div><div class="kpi"><b id="kpDone">0</b><span>טופלו</span></div></div>
+      <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px"><div class="kpi"><b id="kpSent">0</b><span>נשלחו לחברה</span></div><div class="kpi"><b id="kpUns" style="color:#ffd2c6">0</b><span>טרם נשלחו</span></div></div>
+      <div id="kpCats" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <div class="row-top"><h2 style="font-size:24px">כל התקלות</h2><select id="afFilter" aria-label="סינון"><option value="">הכול</option><option value="open">פתוחות</option><option value="work">בטיפול</option><option value="done">טופלו</option><option value="unsent">טרם נשלחו</option></select></div>
+      <div id="aFaults"></div>
+      <button type="button" class="ghost" data-goto="faults" style="margin-top:12px;width:100%">+ פתיחת תקלה חדשה</button>
+    </div>
+  </div>
+
+  <div class="apanel hide" data-p="polls">
+    <div class="card" id="pNewCard">
+      <h2 style="font-size:26px;margin-bottom:14px">סקר חדש</h2>
+      <form id="pForm">
+        <div><label for="pQ">השאלה</label><input id="pQ" required placeholder="למשל: להחליף את חברת האחזקה?"></div>
+        <div><label>אפשרויות</label><div class="optin" id="pOpts"><input id="pO1" required placeholder="אפשרות 1" aria-label="אפשרות 1"><input id="pO2" required placeholder="אפשרות 2" aria-label="אפשרות 2"><input id="pO3" placeholder="אפשרות 3 (לא חובה)" aria-label="אפשרות 3"><input id="pO4" placeholder="אפשרות 4 (לא חובה)" aria-label="אפשרות 4"></div></div>
+        <button type="submit">העלאת הסקר לכל הדיירים</button>
+        <p class="note" id="pMsg"></p>
+      </form>
+    </div>
+    <div class="card">
+      <h2 style="font-size:24px;margin-bottom:12px">סקרים ותוצאות</h2>
+      <div id="aPolls"></div>
+    </div>
+  </div>
+
+  <div class="apanel hide" data-p="notes">
+    <div class="card" id="nForm2wrap">
+      <h2 style="font-size:24px;margin-bottom:6px">הודעה לדיירים</h2>
+      <p class="note" style="margin:0">ההודעה האחרונה מופיעה במסך הבית של כל הדיירים עד שמוחקים אותה.</p>
+      <form id="nForm"><input id="nText" maxlength="300" placeholder="כתבו הודעה לדיירים" aria-label="הודעה חדשה"><button type="submit" id="nGo">פרסום</button></form>
+      <input id="nLink" type="url" inputmode="url" dir="auto" placeholder="קישור לקובץ (לא חובה), למשל מ-Google Drive" aria-label="קישור לקובץ" style="margin-top:8px">
+      <p class="nfile" id="nFileName"></p>
+      <div id="aNotes" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <div class="apanel hide" data-p="tenants">
+    <div class="card">
+      <h2 style="font-size:24px;margin-bottom:6px">הוספת דייר</h2>
+      <p class="note" style="margin:0 0 12px">הדייר נכנס לאפליקציה עם המייל או הטלפון שתזינו כאן. מספיק אחד מהם.</p>
+      <form id="tForm">
+        <div class="grid2">
+          <div><label for="tName">שם</label><input id="tName" required></div>
+          <div><label for="tApt">דירה</label><input id="tApt" inputmode="numeric"></div>
+        </div>
+        <div class="grid2">
+          <div><label for="tMail">מייל אישי</label><input id="tMail" type="email" style="direction:ltr;text-align:left"></div>
+          <div><label for="tPhone">טלפון</label><input id="tPhone" type="tel" inputmode="tel" placeholder="050-0000000" style="direction:ltr;text-align:left"></div>
+        </div>
+        <button type="submit">הוספה</button>
+        <p class="note" id="tMsg"></p>
+      </form>
+    </div>
+    <div class="card">
+      <h2 style="font-size:24px;margin-bottom:12px">רשימת דיירים</h2>
+      <div id="tList"></div>
+    </div>
+  </div>
+
+  <div class="apanel hide" data-p="settings">
+    <div class="card">
+      <h2 style="font-size:24px;margin-bottom:12px">הגדרות</h2>
+      <form id="coForm" style="margin-bottom:22px">
+        <div><label for="sCoMail">מייל חברת האחזקה (לשם נשלחות התקלות)</label><input id="sCoMail" type="email" style="direction:ltr;text-align:left"></div>
+        <button type="submit" class="ghost">שמירת המייל</button>
+        <p class="note" id="coMsg" style="margin:0"></p>
+      </form>
+      <form id="rForm" style="margin-bottom:18px">
+        <div><label for="sRules">תקנון מועדון הדיירים</label><textarea id="sRules" rows="6"></textarea></div>
+        <button type="submit" class="ghost">שמירת התקנון</button>
+        <p class="note" id="rMsg" style="margin:0"></p>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const heDate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'.'+m+'.'+y};
+const CATS=['ניקיון','תחזוקה','מעלית','גינון','תקלות','בטיחות','אחר'];
+let db=null,realDb=null,realOwner=false,realUid=null,unsubs=[],timer=0,demo=false,user=null,uid=null,isOwner=false,me=null;
+const S={set:{},obl:[],ten:[]};
+
+function msg(t){const s=$('status');s.textContent=t||'';s.classList.toggle('hide',!t)}
+
+/* tabs */
+const TITLES={club:'הזמנת מועדון',faults:'פתיחת תקלה',polls:'סקרים',admin:'ניהול הוועד'};
+const views=['home','club','faults','polls','admin'];
+function show(v){if(!views.includes(v)||(v==='admin'&&!isOwner))v='home';views.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v));const sec=$('v-'+v);sec.classList.remove('enter');void sec.offsetWidth;sec.classList.add('enter');$('bar').classList.toggle('hide',v==='home');document.body.classList.toggle('inner',v!=='home');$('barTitle').textContent=TITLES[v]||'';if(v==='polls')renderPolls();if(v==='home')renderHome();if(v==='club')renderClub();if(v==='faults')renderFaults();if(v==='admin')renderAdmin()}
+$('back').addEventListener('click',()=>{location.hash='home';show('home');scrollTo(0,0)});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+
+function renderHead(){}
+
+function renderAll(){renderHome();}
+
+/* forms */
+$('coForm').addEventListener('submit',async e=>{e.preventDefault();if(!db||!isOwner)return;
+  try{await db.doc('app/settings').set({...S.set,coMail:norm($('sCoMail').value)});$('coMsg').textContent='נשמר ✓'}catch(err){$('coMsg').textContent='השמירה נכשלה: '+(err.message||err)}});
+
+
+
+/* login */
+const norm=m=>String(m||'').trim().toLowerCase();
+const key=m=>norm(m).replace(/[^a-z0-9@._+-]/g,'').replace(/\//g,'');
+function gErr(t){$('gErr').textContent=t||''}
+$('gOpen').addEventListener('click',()=>{$('gOpen').classList.add('hide');$('login').classList.remove('hide');$('gMail').focus()});
+function enter(t){me=t;if(t.apt){$('cApt').value=$('cApt').value||t.apt;$('fApt').value=$('fApt').value||t.apt}if(t.name&&!t.admin){$('fName').value=$('fName').value||t.name;const p=t.name.split(' ');$('cFirst').value=$('cFirst').value||p[0]||'';$('cLast').value=$('cLast').value||p.slice(1).join(' ')}const g=$('gate');if(!g.classList.contains('hide')){g.classList.add('leave');setTimeout(()=>{g.classList.add('hide');g.classList.remove('leave')},380)}renderHome();show(location.hash.slice(1)||'home');setTimeout(checkNotify,600);}
+const isMail=v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+function normPhone(p){let d=String(p||'').replace(/\D/g,'');if(d.startsWith('972'))d='0'+d.slice(3);return d}
+const isPhone=v=>/^0\d{8,9}$/.test(normPhone(v));
+async function getAll(c){const q=db.collection(c);if(typeof q.get==='function'){const sn=await q.get();return sn.docs.map(d=>({id:d.id,...d.data()}))}
+  return new Promise((res,rej)=>{let u=null;u=q.onSnapshot(sn=>{if(sn.metadata&&sn.metadata.fromCache)return;res(sn.docs.map(d=>({id:d.id,...d.data()})));setTimeout(()=>u&&u(),0)},rej)})}
+async function hashId(kind,v){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(kind+':'+v));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function tryLogin(val,quiet){
+  val=String(val||'').trim();const byMail=val.includes('@');const mail=norm(val),ph=normPhone(val);
+  if(byMail?!isMail(mail):!isPhone(val)){if(!quiet)gErr(byMail?'כתובת המייל לא תקינה':'כתבו מייל או מספר טלפון תקין');return}
+  if(!db){if(!quiet)gErr('אין חיבור לשרת. נסו שוב בעוד רגע');return}
+  $('gGo').disabled=true;if(!quiet)gErr('בודק...');
+  try{const h=await hashId(byMail?'e':'p',byMail?mail:ph);const sn=await db.doc('logins/'+h).get();
+    if(!sn.exists){if(!quiet)gErr((byMail?'המייל':'מספר הטלפון')+' הזה לא רשום כדייר בבניין. פנו לוועד הבית כדי שיוסיפו אתכם.');return}
+    const t=sn.data();gErr('');saveLogin(val);enter({name:t.name||'',apt:t.apt||'',phone:t.phone||'',email:byMail?mail:''})}
+  catch(err){if(!quiet)gErr('הכניסה נכשלה: '+(err.message||err))}
+  finally{$('gGo').disabled=false}}
+function saveLogin(v){try{localStorage.setItem('shomer-mail',v)}catch(e){}}
+$('login').addEventListener('submit',e=>{e.preventDefault();tryLogin($('gMail').value)});
+$('logout').addEventListener('click',()=>{if(demo)return endDemo();if(isOwner&&window.__fbSignOut){window.__fbSignOut();isOwner=false}try{localStorage.removeItem('shomer-mail')}catch(e){}me=null;$('gate').classList.remove('hide');$('login').classList.add('hide');$('gOpen').classList.remove('hide');$('gMail').value='';gErr('');location.hash='home';show('home')});
+
+/* tenants (owner) */
+function renderTenants(){
+  $('tList').innerHTML=S.ten.length?S.ten.map(t=>'<div class="duty"><div><b>'+esc(t.name||'')+'</b>'+(t.apt?'<span class="tag">דירה '+esc(t.apt)+'</span>':'')+(t.admin?'<span class="tag">מנהל</span>':'')+'<div class="note" style="direction:ltr;text-align:right">'+[t.email,t.phone].filter(Boolean).map(esc).join(' · ')+'</div></div>'+(t.admin?'':'<button class="ghost x" data-del-t="'+esc(t.id)+'" type="button">הסרה</button>')+'</div>').join(''):'<p class="empty">אין עדיין דיירים ברשימה.</p>'}
+$('tForm').addEventListener('submit',async e=>{e.preventDefault();if(!db||!isOwner)return;const mail=norm($('tMail').value),phone=$('tPhone').value.trim(),ph=normPhone(phone);
+  if(!mail&&!phone){$('tMsg').textContent='צריך למלא מייל או טלפון (או את שניהם)';return}
+  if(mail&&!isMail(mail)){$('tMsg').textContent='כתובת המייל לא תקינה';return}
+  if(phone&&!isPhone(phone)){$('tMsg').textContent='מספר הטלפון לא תקין';return}
+  if(S.ten.some(t=>(mail&&t.email&&norm(t.email)===mail)||(ph&&t.phone&&normPhone(t.phone)===ph))){$('tMsg').textContent='דייר עם המייל או הטלפון האלה כבר ברשימה';return}
+  try{const name=$('tName').value.trim(),apt=$('tApt').value.trim();const keys=[];
+    if(mail)keys.push(await hashId('e',mail));if(ph)keys.push(await hashId('p',ph));
+    const r=await db.collection('tenants').add({email:mail,name,apt,phone,keys,ts:Date.now()});
+    for(const k of keys)await db.doc('logins/'+k).set({tid:r.id,name,apt,phone});
+    $('tName').value='';$('tPhone').value='';$('tApt').value='';$('tMail').value='';$('tMsg').textContent='נוסף ✓ הדייר יכול להיכנס עם '+[mail?'המייל':'',phone?'הטלפון':''].filter(Boolean).join(' או ')}
+  catch(err){$('tMsg').textContent='השמירה נכשלה: '+(err.message||err)}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-del-t]');if(!db||!b||!isOwner)return;
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='בטוח?';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='הסרה'}},3000);return}
+  try{const t=S.ten.find(x=>x.id===b.dataset.delT);for(const k of (t&&t.keys)||[])await db.doc('logins/'+k).delete();await db.doc('tenants/'+b.dataset.delT).delete()}catch(err){msg('ההסרה נכשלה: '+(err.message||err))}});
+
+/* club */
+const CST={wait:{t:'בהמתנה לאישור',c:'var(--part)'},ok:{t:'מאושר',c:'var(--ok)'},no:{t:'לא אושר',c:'var(--bad)'}};
+S.club=[];S.faults=[];
+function renderClub(){
+  const t=ymd(new Date());const L=S.club.filter(c=>c.date>=t&&uid&&c.by===uid);
+  $('cListTitle').textContent='ההזמנות שלי';
+  $('cList').innerHTML=L.length?L.map(c=>{const st=CST[c.status]||CST.wait;
+    return '<div class="duty"><div><b>'+heDate(c.date)+'</b> <span class="st" style="background:'+st.c+'">'+st.t+'</span><div class="note">דירה '+esc(c.apt)+' · '+esc(c.first)+' '+esc(c.last)+'</div><div>'+esc(c.reason)+'</div></div></div>'}).join(''):'<p class="empty">עוד לא שלחת הזמנות.</p>'}
+$('cDate').min=ymd(new Date());
+$('cDate').addEventListener('input',()=>{const v=$('cDate').value;if(!v){$('cWhen').textContent='';return}const[y,m,d]=v.split('-').map(Number);const a=new Date(y,m-1,d-7),now=new Date();now.setHours(0,0,0,0);
+  $('cWhen').textContent=a<now?'האירוע בעוד פחות משבוע, ההזמנה תיבדק בהקדם':'תקבלו תשובה עד '+heDate(ymd(a))});
+$('cForm').addEventListener('submit',async e=>{e.preventDefault();if(!db)return msg('אין חיבור לשמירה');
+  const d=$('cDate').value;if(!d)return;
+  if(!sig){$('cMsg').textContent='יש לחתום על תקנון המועדון לפני שליחת ההזמנה';$('cSign').focus();return}
+  const taken=S.club.find(c=>c.date===d&&c.status!=='no');
+  if(taken&&$('cSave').dataset.sure!=='1'){$('cMsg').textContent='שימו לב: התאריך הזה כבר מבוקש. לחצו שוב כדי לשלוח בכל זאת.';$('cSave').dataset.sure='1';return}
+  $('cSave').dataset.sure='';$('cSave').disabled=true;
+  try{await db.collection('club').add({date:d,apt:$('cApt').value.trim(),first:$('cFirst').value.trim(),last:$('cLast').value.trim(),reason:$('cReason').value.trim(),sig,signedAt:Date.now(),status:'wait',by:uid||'',ts:Date.now()});
+    $('cReason').value='';$('cDate').value='';$('cWhen').textContent='';resetSig();$('cMsg').textContent='ההזמנה נשלחה ✓ היא ממתינה לאישור הוועד, עד שבוע לפני מועד האירוע.'}
+  catch(err){$('cMsg').textContent='השליחה נכשלה: '+(err.message||err)}finally{$('cSave').disabled=false}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-club]');if(!b||!db||!isOwner)return;
+  try{if(b.dataset.s==='del')await db.doc('club/'+b.dataset.club).delete();else await db.doc('club/'+b.dataset.club).update({status:b.dataset.s,seen:false})}catch(err){msg('העדכון נכשל: '+(err.message||err))}});
+
+/* faults */
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-fdel]');if(!b||!db)return;
+  const f=S.faults.find(x=>x.id===b.dataset.fdel);if(!f||!(isOwner||(uid&&f.by===uid)))return;
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='בטוח?';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='מחיקה'}},3000);return}
+  try{await db.doc('faults/'+f.id).delete()}catch(err){msg('המחיקה נכשלה: '+(err.message||err))}});
+const FST={open:{t:'פתוחה',c:'var(--bad)'},work:{t:'בטיפול',c:'var(--part)'},done:{t:'טופלה',c:'var(--ok)'}};
+$('fFilter').addEventListener('change',renderFaults);
+function faultText(f){return 'תקלה חדשה – '+(S.set.building||'מנחם בגין 28')+'\n'+'סוג: '+f.cat+(f.urg==='דחופה'?' (דחופה!)':'')+'\n'+'מיקום: '+f.where+'\n'+'תיאור: '+f.desc+'\n'+'מדווח: '+[f.name,f.apt?'דירה '+f.apt:''].filter(Boolean).join(', ')+(f.phone?'\nטלפון: '+f.phone:'')+'\n'+'תאריך: '+heDate(f.date)}
+let lastFault='',lastFaultId='';
+$('fForm').addEventListener('submit',async e=>{e.preventDefault();if(!db)return msg('אין חיבור לשמירה');
+  const f={cat:$('fCat').value,urg:$('fUrg').value,where:$('fWhere').value.trim(),desc:$('fDesc').value.trim(),apt:$('fApt').value.trim(),name:$('fName').value.trim(),phone:me?.phone||'',date:ymd(new Date()),status:'open',by:uid||'',ts:Date.now()};
+  $('fSave').disabled=true;$('fMsg').textContent='שומר...';
+  try{const ref=await db.collection('faults').add(f);lastFaultId=ref&&ref.id||'';$('fMark').disabled=false;$('fMark').textContent='✓ סימון: התקלה נשלחה לחברת האחזקה';$('fMsg').textContent='';$('fWhere').value='';$('fDesc').value='';
+    lastFault=faultText(f);const ml=S.set.coMail||'';
+    $('fMl').classList.toggle('hide',!ml);
+    if(ml)$('fMl').href='mailto:'+ml+'?subject='+encodeURIComponent('תקלה: '+f.cat+' – '+f.where)+'&body='+encodeURIComponent(lastFault);
+    $('fSendNote').textContent=!ml?'בעל האפליקציה עוד לא הזין את פרטי חברת האחזקה. העתיקו את הנוסח ושלחו ידנית.':(ml?'אם המייל לא נפתח, העתיקו את הנוסח ושלחו אותו ל־'+ml:'');
+    $('fSend').classList.remove('hide');$('fSend').scrollIntoView({behavior:'smooth',block:'center'})}
+  catch(err){$('fMsg').textContent='השמירה נכשלה: '+(err.message||err)}finally{$('fSave').disabled=false}});
+$('fMark').addEventListener('click',async()=>{if(!db)return;let id=lastFaultId;
+  if(!id){const m=S.faults.find(x=>x.by===uid&&faultText(x)===lastFault);id=m&&m.id}
+  if(!id){msg('לא נמצאה התקלה לסימון. סמנו אותה מהרשימה');return}
+  try{await db.doc('faults/'+id).update({sent:true,sentAt:Date.now()});$('fMark').textContent='✓ סומן כנשלח';$('fMark').disabled=true}catch(err){msg('הסימון נכשל: '+(err.message||err))}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-fsent]');if(!b||!db)return;
+  const f=S.faults.find(x=>x.id===b.dataset.fsent);if(!f||!(isOwner||(uid&&f.by===uid)))return;
+  try{await db.doc('faults/'+f.id).update({sent:!f.sent,sentAt:f.sent?0:Date.now()})}catch(err){msg('העדכון נכשל: '+(err.message||err))}});
+$('fCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastFault);$('fCopy').textContent='הועתק ✓'}catch(e){$('fCopy').textContent='ההעתקה נחסמה'}setTimeout(()=>$('fCopy').textContent='העתקת נוסח התקלה',2000)});
+function faultRow(x,adm){const st=FST[x.status]||FST.open;
+  return '<div class="duty"><div><b>'+esc(x.cat)+'</b> <span class="st" style="background:'+st.c+'">'+st.t+'</span>'+(x.urg==='דחופה'?'<span class="tag">דחופה</span>':'')+(x.sent?'<span class="tag sent">✓ נשלחה לחברת האחזקה</span>':'<span class="tag unsent">טרם נשלחה לחברה</span>')+'<div class="note">'+heDate(x.date)+' · '+esc(x.where)+(x.apt?' · דירה '+esc(x.apt):'')+(adm&&x.name?' · '+esc(x.name):'')+'</div><div>'+esc(x.desc)+'</div>'+
+  '<div class="own">'+(adm?'<button type="button" class="ghost" data-flt="'+esc(x.id)+'" data-s="work">בטיפול</button><button type="button" class="ghost" data-flt="'+esc(x.id)+'" data-s="done">טופלה</button><button type="button" class="ghost" data-flt="'+esc(x.id)+'" data-s="open">פתיחה מחדש</button>':'')+'<button type="button" class="ghost" data-fsent="'+esc(x.id)+'">'+(x.sent?'ביטול סימון "נשלחה"':'סימון כנשלחה')+'</button><button type="button" class="ghost" data-fdel="'+esc(x.id)+'">מחיקה</button></div></div></div>'}
+function renderFaults(){const f=$('fFilter').value;const L=S.faults.filter(x=>uid&&x.by===uid&&(!f||x.status===f));
+  $('fList').innerHTML=L.length?L.map(x=>faultRow(x,false)).join(''):'<p class="empty">לא פתחת תקלות.</p>'}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-flt]');if(!b||!db||!isOwner)return;
+  try{await db.doc('faults/'+b.dataset.flt).update({status:b.dataset.s})}catch(err){msg('העדכון נכשל: '+(err.message||err))}});
+
+/* home tiles */
+function renderHome(){
+  const t=ymd(new Date());
+  $('homeHi').textContent='שלום'+(me&&me.name&&!me.admin?' '+me.name.split(' ')[0]:'')+'!';
+  const mineC=S.club.filter(c=>c.date>=t&&uid&&c.by===uid);const wt=mineC.filter(c=>c.status==='wait').length;$('kClub').textContent=wt?wt+' בהמתנה לאישור':(mineC.length?mineC.length+' הזמנות':'');
+  const op=S.faults.filter(f=>f.status!=='done'&&uid&&f.by===uid).length;$('kFault').textContent=op?op+' תקלות שלי פתוחות':'';
+  const aw=S.club.filter(c=>c.date>=t&&c.status==='wait').length,ao=S.faults.filter(f=>f.status==='open').length;$('kTen').textContent=[aw?aw+' הזמנות לאישור':'',ao?ao+' תקלות פתוחות':''].filter(Boolean).join(' · ');
+  const po=S.polls.filter(p=>p.open&&!S.votes.some(v=>v.pid===p.id&&v.uid&&v.uid===uid)).length;$('kPoll').textContent=po===1?'סקר אחד מחכה להצבעה':po?po+' סקרים מחכים להצבעה':'';$('tileTen').classList.toggle('hide',!isOwner);renderNotes();if(isOwner)renderAdmin()}
+document.querySelectorAll('.tile[data-go]').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.go;show(b.dataset.go);scrollTo(0,0)}));
+
+/* notices */
+S.notes=[];
+function renderNotes(){
+  const nh=(n,del)=>'<div class="notice"><span>'+esc(n.text)+'<span class="d">'+heDate(n.date)+'</span>'+(n.link&&/^https:\/\//i.test(n.link)?'<br><a href="'+esc(n.link)+'" target="_blank" rel="noopener">📎 פתיחת הקובץ</a>':'')+'</span>'+(del?'<button type="button" data-note="'+esc(n.id)+'">מחיקה</button>':'')+'</div>';
+  $('nList').innerHTML=S.notes.length?nh(S.notes[0],false):'<p class="nempty">אין הודעות כרגע.</p>';
+  $('aNotes').innerHTML=S.notes.length?S.notes.map((n,i)=>(i===0?'<p class="note" style="margin:0 0 4px">מוצגת עכשיו במסך הבית:</p>':i===1?'<p class="note" style="margin:10px 0 4px">הודעות קודמות:</p>':'')+nh(n,true)).join(''):'<p class="empty">אין הודעות.</p>'}
+$('nForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('nText').value.trim();const link=$('nLink').value.trim();if((!t&&!link)||!db||!isOwner)return;
+  if(link&&!/^https:\/\//i.test(link)){$('nFileName').textContent='הקישור צריך להתחיל ב-https://';return}
+  $('nGo').disabled=true;
+  try{await db.collection('notices').add({text:t||'קובץ מצורף',link,date:ymd(new Date()),ts:Date.now()});$('nText').value='';$('nLink').value='';$('nFileName').textContent=''}
+  catch(err){msg('הפרסום נכשל: '+(err.message||err))}finally{$('nGo').disabled=false}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-note]');if(!b||!db||!isOwner)return;
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='בטוח?';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='מחיקה'}},3000);return}
+  try{await db.doc('notices/'+b.dataset.note).delete()}catch(err){msg('המחיקה נכשלה: '+(err.message||err))}});
+
+/* polls */
+S.polls=[];S.votes=[];
+function renderPolls(){
+  $('pList').innerHTML=S.polls.length?S.polls.map(p=>pollHtml(p,false)).join(''):'<p class="empty">אין סקרים כרגע.</p>';
+  $('aPolls').innerHTML=S.polls.length?S.polls.map(p=>pollHtml(p,true)).join(''):'<p class="empty">עוד לא נוצרו סקרים.</p>'}
+function pollHtml(p,adm){
+    const vs=S.votes.filter(v=>v.pid===p.id),tot=vs.length,mine=vs.find(v=>v.uid&&v.uid===uid);
+    const showRes=!p.open||!!mine||adm;
+    return '<div class="poll"><h3>'+esc(p.q)+' '+(p.open?'':'<span class="tag">הסקר נסגר</span>')+'</h3>'+
+      (p.opts||[]).map((o,i)=>{const n=vs.filter(v=>v.choice===i).length,pc=tot?Math.round(n*100/tot):0;
+        return '<button type="button" class="opt'+(mine&&mine.choice===i?' mine':'')+'" data-vote="'+esc(p.id)+'" data-i="'+i+'"'+(p.open&&uid&&!adm?'':' disabled')+'>'+(showRes?'<span class="fill" style="width:'+pc+'%"></span>':'')+'<span class="row"><span>'+esc(o)+(mine&&mine.choice===i?' ✓':'')+'</span>'+(showRes?'<span>'+pc+'% · '+n+'</span>':'')+'</span></button>'}).join('')+
+      '<div class="note">'+tot+' הצבעות · '+heDate(p.date)+(showRes?'':' · התוצאות יוצגו אחרי שתצביעו')+'</div>'+
+      (adm?'<div class="own"><button type="button" class="ghost" data-poll="'+esc(p.id)+'" data-s="'+(p.open?'close':'open')+'">'+(p.open?'סגירת הסקר':'פתיחה מחדש')+'</button><button type="button" class="ghost" data-poll="'+esc(p.id)+'" data-s="del">מחיקה</button></div>':'')+'</div>'}
+$('pForm').addEventListener('submit',async e=>{e.preventDefault();if(!db||!isOwner)return;
+  const opts=['pO1','pO2','pO3','pO4'].map(i=>$(i).value.trim()).filter(Boolean);if(opts.length<2){$('pMsg').textContent='צריך לפחות שתי אפשרויות';return}
+  try{await db.collection('polls').add({q:$('pQ').value.trim(),opts,open:true,date:ymd(new Date()),ts:Date.now()});['pQ','pO1','pO2','pO3','pO4'].forEach(i=>$(i).value='');$('pMsg').textContent='הסקר עלה ✓'}
+  catch(err){$('pMsg').textContent='ההעלאה נכשלה: '+(err.message||err)}});
+document.addEventListener('click',async e=>{
+  const v=e.target.closest('[data-vote]');
+  if(v&&db&&uid&&!v.disabled){try{await db.doc('votes/'+v.dataset.vote+'_'+uid).set({pid:v.dataset.vote,uid,choice:+v.dataset.i,ts:Date.now()})}catch(err){msg('ההצבעה נכשלה: '+(err.message||err))}return}
+  const b=e.target.closest('[data-poll]');if(!b||!db||!isOwner)return;
+  if(b.dataset.s==='del'){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='בטוח?';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='מחיקה'}},3000);return}
+    try{await db.doc('polls/'+b.dataset.poll).delete();for(const x of S.votes.filter(x=>x.pid===b.dataset.poll))await db.doc('votes/'+x.id).delete()}catch(err){msg('המחיקה נכשלה: '+(err.message||err))}return}
+  try{await db.doc('polls/'+b.dataset.poll).update({open:b.dataset.s==='open'})}catch(err){msg('העדכון נכשל: '+(err.message||err))}});
+
+/* club rules + signature */
+const DEF_RULES='1. השימוש במועדון מיועד לדיירי הבניין ולאורחיהם בלבד.\n2. יש לשמור על שקט לאחר השעה 23:00.\n3. המזמין אחראי לניקיון המועדון והחזרתו למצבו המקורי בסיום האירוע.\n4. כל נזק שייגרם לציוד או למבנה יתוקן על חשבון המזמין.\n5. אין לעשן בתוך המועדון.\n6. יש להחזיר את המפתח לוועד הבית עד יום העבודה הבא.\n\n(נוסח לדוגמה. הוועד יכול לעדכן את התקנון.)';
+let sig='',drawn=false;
+const sp=$('pad'),pc=sp.getContext('2d');
+function padReset(){pc.fillStyle='#fff';pc.fillRect(0,0,sp.width,sp.height);pc.strokeStyle='#14202a';pc.lineWidth=3;pc.lineCap='round';pc.lineJoin='round';drawn=false}
+let pdown=false;
+function pt(e){const r=sp.getBoundingClientRect();return[(e.clientX-r.left)*sp.width/r.width,(e.clientY-r.top)*sp.height/r.height]}
+sp.addEventListener('pointerdown',e=>{pdown=true;sp.setPointerCapture(e.pointerId);const[x,y]=pt(e);pc.beginPath();pc.moveTo(x,y);pc.lineTo(x+.1,y+.1);pc.stroke();drawn=true});
+sp.addEventListener('pointermove',e=>{if(!pdown)return;const[x,y]=pt(e);pc.lineTo(x,y);pc.stroke()});
+['pointerup','pointercancel'].forEach(t=>sp.addEventListener(t,()=>{pdown=false}));
+$('padClear').addEventListener('click',padReset);
+function openDlg(){$('rulesText').textContent=S.set.clubRules||DEF_RULES;padReset();$('agree').checked=false;$('dlgErr').textContent='';$('dlg').classList.remove('hide');$('agree').focus()}
+function closeDlg(){$('dlg').classList.add('hide');$('cSign').focus()}
+$('cSign').addEventListener('click',openDlg);
+$('dlgCancel').addEventListener('click',closeDlg);
+$('dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dlg').classList.contains('hide'))closeDlg()});
+$('dlgOk').addEventListener('click',()=>{if(!drawn){$('dlgErr').textContent='חסרה חתימה';return}if(!$('agree').checked){$('dlgErr').textContent='יש לסמן שקראתם את התקנון';return}
+  const c=document.createElement('canvas');c.width=300;c.height=70;c.getContext('2d').drawImage(sp,0,0,300,70);sig=c.toDataURL('image/png');
+  $('cSigned').classList.remove('hide');$('cSign').lastChild.textContent=' חתימה מחדש';closeDlg()});
+function resetSig(){sig='';$('cSigned').classList.add('hide');$('cSign').lastChild.textContent=' חתימה על תקנון המועדון'}
+$('rForm').addEventListener('submit',async e=>{e.preventDefault();if(!db||!isOwner)return;
+  try{await db.doc('app/settings').set({...S.set,clubRules:$('sRules').value.trim()});$('rMsg').textContent='נשמר ✓'}catch(err){$('rMsg').textContent='השמירה נכשלה: '+(err.message||err)}});
+
+/* approval notifications */
+let popQ=[],popCur=null;
+function checkNotify(){if(isOwner||!uid||!me)return;
+  S.club.filter(c=>c.by===uid&&(c.status==='ok'||c.status==='no')&&!c.seen).forEach(c=>{if(!popQ.some(x=>x.id===c.id)&&popCur?.id!==c.id)popQ.push(c)});nextPop()}
+function nextPop(){if(popCur||!popQ.length)return;popCur=popQ.shift();const ok=popCur.status==='ok';
+  $('popRing').style.background=ok?'#4cc995':'#d64527';
+  $('popRing').innerHTML=ok?'<svg viewBox="0 0 24 24" fill="none" stroke="#12382a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  $('popT').textContent=ok?'הזמנת המועדון אושרה!':'הזמנת המועדון לא אושרה';
+  $('popTx').textContent=(ok?'הוועד אישר את ההזמנה שלך לתאריך ':'הוועד לא אישר את ההזמנה לתאריך ')+heDate(popCur.date)+(ok?'. אירוע מוצלח!':'. לפרטים פנו לוועד הבית.');
+  $('popOk').textContent=ok?'מעולה':'הבנתי';
+  $('pop').classList.remove('hide');$('popOk').focus()}
+$('popOk').addEventListener('click',async()=>{$('pop').classList.add('hide');const c=popCur;popCur=null;
+  if(c&&db){try{await db.doc('club/'+c.id).update({seen:true})}catch(e){}}nextPop()});
+
+/* demo mode */
+function FakeDB(seed){
+  const cols={},lis=[];let n=0;
+  Object.entries(seed).forEach(([c,rows])=>{cols[c]=new Map();rows.forEach(r=>cols[c].set(r.id||('d'+(++n)),{...r,id:undefined}))});
+  const col=c=>cols[c]||(cols[c]=new Map());
+  const snapOf=(c,o)=>{let a=[...col(c).entries()].map(([id,d])=>({id,data:()=>{const x={...d};delete x.id;return x}}));
+    if(o){const[f,dir]=o;a.sort((x,y)=>{const p=x.data()[f],q=y.data()[f];return (p>q?1:p<q?-1:0)*(dir==='desc'?-1:1)})}return{docs:a,metadata:{fromCache:false}}};
+  const fire=()=>setTimeout(()=>lis.forEach(l=>l()),0);
+  const docSnap=p=>{const[c,id]=p.split('/');const d=col(c).get(id);return{exists:!!d,data:()=>({...d})}};
+  const q=(c,o,w)=>({where(a,op,b){return q(c,o,[a,b])},onSnapshot(cb){const l=()=>{const sn=snapOf(c,o);if(w)sn.docs=sn.docs.filter(d=>d.data()[w[0]]===w[1]);cb(sn)};lis.push(l);l();return()=>{const i=lis.indexOf(l);if(i>=0)lis.splice(i,1)}},orderBy(f,dir){return q(c,[f,dir],w)}});
+  return{collection:c=>({...q(c),add:async d=>{const id='d'+(++n)+'x';col(c).set(id,{...d});fire();return{id}}}),
+    doc:p=>{const[c,id]=p.split('/');return{get:async()=>docSnap(p),set:async d=>{col(c).set(id,{...d});fire()},update:async d=>{col(c).set(id,{...(col(c).get(id)||{}),...d});fire()},delete:async()=>{col(c).delete(id);fire()},
+      onSnapshot(cb){const l=()=>cb(docSnap(p));lis.push(l);l();return()=>{const i=lis.indexOf(l);if(i>=0)lis.splice(i,1)}}}}}
+}
+function demoSeed(){
+  const d=k=>{const x=new Date();x.setDate(x.getDate()+k);return ymd(x)},t=Date.now();
+  return{
+    notices:[{text:'ביום ראשון בין 9:00 ל־12:00 יופסקו המים בבניין לצורך תיקון המשאבות. סליחה על אי הנוחות.',date:d(0),ts:t}],
+    polls:[{id:'p1',q:'להחליף את חברת האחזקה בסוף השנה?',opts:['כן, להחליף','לא, להישאר','צריך עוד מידע'],open:true,date:d(-2),ts:t-1},{id:'p2',q:'להוסיף ספסלים בגינה?',opts:['בעד','נגד'],open:false,date:d(-20),ts:t-2}],
+    votes:[...[0,0,0,1,2,0,1].map((c,i)=>({id:'p1_v'+i,pid:'p1',uid:'v'+i,choice:c})),...[0,0,0,1].map((c,i)=>({id:'p2_v'+i,pid:'p2',uid:'v'+i,choice:c}))],
+    club:[{date:d(12),apt:'14',first:'מיכל',last:'לוי',reason:'יום הולדת 40',status:'wait',by:'v1',ts:t-5},{date:d(20),apt:'31',first:'יוסי',last:'כהן',reason:'מסיבת חנוכה לילדים',status:'ok',seen:true,by:'v2',ts:t-6}],
+    faults:[{cat:'מעלית',urg:'דחופה',where:'מעלית ימנית',desc:'המעלית נתקעת בין קומה 8 ל־9 ונפתחת רק בניסיון שני.',apt:'22',name:'דני',date:d(0),status:'open',sent:true,by:'v3',ts:t-1},
+      {cat:'חשמל ותאורה',urg:'רגילה',where:'חניון -1',desc:'שלוש מנורות לא דולקות ליד המחסנים.',apt:'7',name:'רונית',date:d(-3),status:'work',sent:true,by:'v4',ts:t-2},
+      {cat:'אינסטלציה ונזילות',urg:'רגילה',where:'לובי',desc:'נזילה קטנה מהתקרה ליד תיבות הדואר.',apt:'3',name:'אבי',date:d(-9),status:'done',sent:false,by:'v5',ts:t-3}],
+    tenants:[{id:'t1',email:'michal@example.com',name:'מיכל לוי',apt:'14',phone:'050-1234567',uid:'v1',ts:1},{id:'t2',email:'yossi@example.com',name:'יוסי כהן',apt:'31',phone:'052-7654321',uid:'v2',ts:2},{id:'t3',email:'dani@example.com',name:'דני אברהם',apt:'22',phone:'054-1112233',uid:'',ts:3}],
+    app:[{id:'settings',coMail:'service@example.com'}]}}
+function startDemo(){demo=true;db=FakeDB(demoSeed());isOwner=true;uid='demo-me';subscribe(0);msg('');
+  $('demoBar').classList.remove('hide');document.body.classList.add('demo');enter({email:'demo@example.com',name:'אורח בהדגמה',admin:true,demo:true})}
+function endDemo(){demo=false;$('demoBar').classList.add('hide');document.body.classList.remove('demo');db=realDb;isOwner=realOwner;uid=realUid;S.notes=[];S.polls=[];S.votes=[];S.club=[];S.faults=[];S.ten=[];S.set={};
+  if(db)subscribe(0);me=null;$('gate').classList.remove('hide');$('login').classList.add('hide');$('gOpen').classList.remove('hide');location.hash='home';show('home');if(isOwner)enter({name:'ועד הבית',admin:true})}
+$('gDemo').addEventListener('click',startDemo);
+$('demoExit').addEventListener('click',endDemo);
+
+/* admin */
+let aTab='club',acF='wait';
+document.querySelectorAll('#aTabs button').forEach(b=>b.addEventListener('click',()=>{aTab=b.dataset.a;document.querySelectorAll('#aTabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('.apanel').forEach(p=>{const on=p.dataset.p===aTab;p.classList.toggle('hide',!on);if(on){p.classList.remove('enter');void p.offsetWidth;p.classList.add('enter')}});renderAdmin()}));
+document.querySelectorAll('#acFilter button').forEach(b=>b.addEventListener('click',()=>{acF=b.dataset.f;document.querySelectorAll('#acFilter button').forEach(x=>x.setAttribute('aria-selected',x===b));renderAdmin()}));
+$('afFilter').addEventListener('change',()=>renderAdmin());
+document.addEventListener('click',e=>{const b=e.target.closest('[data-goto]');if(!b)return;location.hash=b.dataset.goto;show(b.dataset.goto);scrollTo(0,0)});
+function renderAdmin(){if(!isOwner)return;const t=ymd(new Date());
+  const wt=S.club.filter(c=>c.date>=t&&c.status==='wait').length,op=S.faults.filter(f=>f.status==='open').length;
+  $('bClub').textContent=wt||'';$('bClub').style.display=wt?'':'none';$('bFault').textContent=op||'';$('bFault').style.display=op?'':'none';
+  // club
+  const CL=S.club.filter(c=>acF==='all'?true:(c.status===acF&&(acF!=='wait'||c.date>=t))).slice().sort((a,b)=>a.date<b.date?-1:1);
+  $('aClub').innerHTML=CL.length?CL.map(c=>{const st=CST[c.status]||CST.wait;
+    return '<div class="duty"><div><b>'+heDate(c.date)+'</b> <span class="st" style="background:'+st.c+'">'+st.t+'</span>'+(c.date<t?'<span class="tag">עבר</span>':'')+'<div class="note">דירה '+esc(c.apt)+' · '+esc(c.first)+' '+esc(c.last)+'</div><div>'+esc(c.reason)+'</div>'+
+    (c.sig&&/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(c.sig)?'<div class="note" style="margin-top:6px">✓ חתם/ה על התקנון</div><img class="sigimg" alt="חתימה" src="'+c.sig+'">':'<div class="note" style="margin-top:6px;color:#ffb4a2">✗ לא חתם/ה על התקנון</div>')+
+    '<div class="own">'+(c.status!=='ok'?'<button type="button" data-club="'+esc(c.id)+'" data-s="ok">אישור</button>':'')+(c.status!=='no'?'<button type="button" class="ghost" data-club="'+esc(c.id)+'" data-s="no">דחייה</button>':'')+'<button type="button" class="ghost" data-club="'+esc(c.id)+'" data-s="del">מחיקה</button></div></div></div>'}).join(''):'<p class="empty">אין הזמנות ברשימה הזו.</p>';
+  // faults report
+  const F=S.faults;$('kpOpen').textContent=F.filter(x=>x.status==='open').length;$('kpWork').textContent=F.filter(x=>x.status==='work').length;$('kpDone').textContent=F.filter(x=>x.status==='done').length;
+  $('kpSent').textContent=F.filter(x=>x.sent).length;$('kpUns').textContent=F.filter(x=>!x.sent).length;
+  const cats={};F.forEach(x=>cats[x.cat]=(cats[x.cat]||0)+1);const mx=Math.max(1,...Object.values(cats));
+  $('kpCats').innerHTML=Object.keys(cats).length?'<p class="note" style="margin:0">לפי סוג:</p>'+Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,n])=>'<div class="cbar"><span>'+esc(k)+'</span><i style="width:'+Math.round(n*100/mx)+'%"></i><b>'+n+'</b></div>').join(''):'';
+  const ff=$('afFilter').value;const FL=F.filter(x=>!ff||(ff==='unsent'?!x.sent:x.status===ff));
+  $('aFaults').innerHTML=FL.length?FL.map(x=>faultRow(x,true)).join(''):'<p class="empty">אין תקלות.</p>';
+  renderTenants()}
+
+/* boot */
+show(location.hash.slice(1));renderAll();
+(async()=>{
+  const fb=window.FB||await new Promise(r=>{addEventListener('fb-ready',()=>r(window.FB),{once:true});setTimeout(()=>r(window.FB||{error:'timeout'}),15000)});
+  if(fb.error){if(!demo)msg('לא ניתן להתחבר לשרת. בדקו את החיבור לאינטרנט ונסו שוב');return}
+  if(!fb.configured){if(!demo)msg('האפליקציה עוד לא חוברה ל-Firebase, אפשר לצפות בהדגמה');return}
+  realDb=fb.db;
+  const admins=(window.ADMIN_EMAILS||[]).map(x=>String(x).toLowerCase());
+  fb.onAuth(async u=>{
+    if(!u){try{await fb.anon()}catch(e){msg('ההתחברות לשרת נכשלה: '+(e.message||e))}return}
+    const adm=!u.isAnonymous&&u.email&&admins.includes(u.email.toLowerCase());
+    if(!u.isAnonymous&&!adm){gErr('החשבון '+(u.email||'')+' אינו מוגדר כחבר ועד');await fb.signOut();return}
+    realOwner=!!adm;realUid=u.uid;
+    if(demo)return;
+    db=realDb;isOwner=realOwner;uid=realUid;
+    timer=setTimeout(()=>msg('הטעינה מתעכבת... בדקו את החיבור לאינטרנט'),10000);
+    subscribe(timer);
+    if(adm){enter({name:'ועד הבית',email:u.email,admin:true});return}
+    let saved='';try{saved=localStorage.getItem('shomer-mail')||''}catch(e){}
+    if(saved)tryLogin(saved,true);
+  });
+  $('gAdmin').addEventListener('click',async()=>{try{gErr('');await fb.google()}catch(e){$('gOpen').click();gErr('כניסת הוועד נכשלה: '+(e.message||e))}});
+  window.__fbSignOut=fb.signOut;
+})();
+
+function subscribe(timer){
+  unsubs.forEach(u=>{try{typeof u==='function'&&u()}catch(e){}});unsubs=[];const U=x=>unsubs.push(x);
+  if(isOwner)U(db.collection('tenants').orderBy('ts').onSnapshot(s=>{S.ten=s.docs.map(d=>({id:d.id,...d.data()}));renderTenants();renderHome()},()=>{}));
+  U(db.collection('notices').orderBy('ts','desc').onSnapshot(s=>{S.notes=s.docs.map(d=>({id:d.id,...d.data()}));renderNotes()},()=>{}));
+  U(db.collection('polls').orderBy('ts','desc').onSnapshot(s=>{S.polls=s.docs.map(d=>({id:d.id,...d.data()}));renderPolls();renderHome()},()=>{}));
+  U(db.collection('votes').onSnapshot(s=>{S.votes=s.docs.map(d=>({id:d.id,...d.data()}));renderPolls();renderHome()},()=>{}));
+  U((isOwner?db.collection('club'):db.collection('club').where('by','==',uid)).orderBy('date').onSnapshot(s=>{S.club=s.docs.map(d=>({id:d.id,...d.data()}));renderClub();renderHome();checkNotify()},()=>{}));
+  U((isOwner?db.collection('faults'):db.collection('faults').where('by','==',uid)).orderBy('ts','desc').onSnapshot(s=>{S.faults=s.docs.map(d=>({id:d.id,...d.data()}));renderFaults();renderHome()},()=>{}));
+  U(db.doc('app/settings').onSnapshot(s=>{if(timer)clearTimeout(timer);msg('');S.set=s.exists?{...s.data()}:{};if($('sCoMail')!==document.activeElement)$('sCoMail').value=S.set.coMail||'';if($('sRules')!==document.activeElement)$('sRules').value=S.set.clubRules||DEF_RULES;renderAll()},err=>{clearTimeout(timer);msg('שגיאה בטעינה: '+(err.message||err))}));
+}
+}
+</script>
+</body>
+</html>
