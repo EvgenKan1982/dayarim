@@ -255,6 +255,9 @@ th{font-weight:500;color:var(--mut);font-size:14px}
 .sendbox{border:2px solid var(--ok);border-radius:14px;padding:16px;margin-top:14px;display:grid;gap:10px}
 .sendbox a{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;font-weight:700;text-decoration:none;color:#fff}
 .ml{background:var(--slate)}
+.sendbox a.wa{background:#25a35a;color:#fff;gap:8px}
+.sendbox a.wa.off{background:rgba(255,255,255,.1);color:rgba(255,255,255,.45);border:1px dashed rgba(255,255,255,.25);pointer-events:none;cursor:not-allowed}
+.sendbox a.wa.off::after{content:'  (לא הוגדר מספר)';font-weight:400;font-size:13px}
 </style>
 <section id="v-club" class="hide">
   <div class="two">
@@ -306,6 +309,7 @@ th{font-weight:500;color:var(--mut);font-size:14px}
       <div id="fSend" class="sendbox hide">
         <b>התקלה נשמרה. עכשיו שלחו אותה לחברת האחזקה:</b>
         <a id="fMl" class="ml" target="_blank" rel="noopener">שליחה במייל</a>
+        <a id="fWaBtn" class="wa off" target="_blank" rel="noopener" aria-disabled="true">שליחה בוואטסאפ</a>
         <button type="button" class="ghost" id="fCopy">העתקת נוסח התקלה</button>
         <button type="button" id="fMark">✓ סימון: התקלה נשלחה לחברת האחזקה</button>
         <p class="note" id="fSendNote" style="margin:0"></p>
@@ -587,6 +591,8 @@ $('fForm').addEventListener('submit',async e=>{e.preventDefault();if(!db)return 
   try{const ref=await db.collection('faults').add(f);queueWA(S.set.coWa,faultText(f),'fault',f.cat+' · '+f.where);lastFaultId=ref&&ref.id||'';$('fMark').disabled=false;$('fMark').textContent='✓ סימון: התקלה נשלחה לחברת האחזקה';$('fMsg').textContent='';$('fWhere').value='';$('fDesc').value='';
     lastFault=faultText(f);const ml=S.set.coMail||'';
     $('fMl').classList.toggle('hide',!ml);
+    const wa=waNum(S.set.coWa),wb=$('fWaBtn');wb.classList.toggle('off',!wa);
+    if(wa){wb.href='https://wa.me/'+wa+'?text='+encodeURIComponent(lastFault);wb.removeAttribute('aria-disabled');wb.removeAttribute('tabindex')}else{wb.removeAttribute('href');wb.setAttribute('aria-disabled','true');wb.setAttribute('tabindex','-1')}
     if(ml)$('fMl').href='mailto:'+ml+'?subject='+encodeURIComponent('תקלה: '+f.cat+' – '+f.where)+'&body='+encodeURIComponent(lastFault);
     $('fSendNote').textContent=!ml?'בעל האפליקציה עוד לא הזין את פרטי חברת האחזקה. העתיקו את הנוסח ושלחו ידנית.':(ml?'אם המייל לא נפתח, העתיקו את הנוסח ושלחו אותו ל־'+ml:'');
     $('fSend').classList.remove('hide');$('fSend').scrollIntoView({behavior:'smooth',block:'center'})}
